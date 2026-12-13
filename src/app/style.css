@@ -567,3 +567,28 @@ pre {
   border-color: var(--line);
   width: 100%;
 }
+.extension {
+  text-align: center;
+  margin: 16px 0 -17px;
+}
+.extension button {
+  font-size: 0.9rem;
+  color: var(--pine);
+}
+.notice {
+  background: #fff5d9;
+  border-radius: 10px;
+  padding: 12px;
+}
+.market {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.market label:last-child {
+  grid-column: auto;
+}
+dialog a {
+  color: var(--pine);
+  font-weight: 600;
+}

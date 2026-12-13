@@ -98,7 +98,11 @@ test("HTTP isolation, consent, retries, stale writes, return, erasure and key bo
   const back = await send(a.cookie, { kind: "open" });
   assert.equal(back.day, shift(today(), 10));
   assert.equal(back.advice.next, "result");
-  assert.match(back.briefing, /applied the spray/);
+  assert.equal(back.briefing, undefined);
+  assert.match(
+    (await send(a.cookie, { kind: "memory" })).briefing,
+    /applied the spray/,
+  );
   await send(a.cookie, { kind: "better", version: 4 });
   await send(a.cookie, { kind: "forget" });
   assert.equal((await send(a.cookie, { kind: "open" })).field, undefined);

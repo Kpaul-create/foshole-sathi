@@ -40,12 +40,12 @@ function display(res, state, memory) {
   reply(res, {
     mode,
     field,
-    events,
+    events: memory.context === undefined ? events.slice(-6) : events,
     version,
     day,
-    archive,
+    archive: memory.context === undefined ? [] : archive,
     advice: decide(state),
-    briefing: memory.briefing || "",
+    briefing: memory.context === undefined ? undefined : memory.briefing || "",
     context: memory.context,
   });
 }

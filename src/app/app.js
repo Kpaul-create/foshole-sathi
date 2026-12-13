@@ -296,6 +296,98 @@ function describe(f) {
     date(f.sown, true)
   );
 }
+// Static training scenarios. This panel never queries a farmer or writes reports.
+function village() {
+  const samples = [
+    {
+      name: L("Riverbank", "নদীপাড়"),
+      warning: true,
+      plots: 12,
+      damage: 4,
+      prices: [2380, 2450, 1120, 1090, 5370, 5390],
+    },
+    {
+      name: L("High ground", "উঁচু পাড়া"),
+      warning: false,
+      plots: 9,
+      damage: 1,
+      prices: [2300, 2290, 1050, 1130, 5480, 5530],
+    },
+  ];
+  showDialog(
+    L("Village alerts", "গ্রামের খবর"),
+    '<p class="notice">' +
+      L(
+        "Extension worker exercise. All plots, prices and warnings here are fictional.",
+        "কৃষিকর্মীদের অনুশীলন। সব জমি, দাম ও সতর্কতা কাল্পনিক।",
+      ) +
+      "</p>" +
+      "<label>" +
+      L("Sample village", "নমুনা গ্রাম") +
+      '<select id="village">' +
+      samples
+        .map((s, i) => '<option value="' + i + '">' + s.name + "</option>")
+        .join("") +
+      "</select></label>" +
+      '<div id="warning"></div><h3>' +
+      L("Mandi price alert", "বাজারদরের খবর") +
+      '</h3><div class="market"><label>' +
+      L("Crop", "ফসল") +
+      '<select id="produce">' +
+      ["paddy", "potato", "jute"]
+        .map((k, i) => '<option value="' + i + '">' + w(k) + "</option>")
+        .join("") +
+      "</select></label><label>" +
+      L("Target ₹ / quintal", "লক্ষ্য ₹ / কুইন্টাল") +
+      '<input type="number" id="target" min="1" max="99999" value="2400"></label></div><p id="price" aria-live="polite"></p><a target="_blank" rel="noreferrer" href="https://sachet.ndma.gov.in/">' +
+      L("Check official warnings at SACHET", "সরকারি সতর্কতা দেখুন") +
+      "</a>",
+  );
+  function refresh() {
+    const sample = samples[Number($("#village").value)];
+    const idx = 2 * Number($("#produce").value);
+    const prev = sample.prices[idx],
+      current = sample.prices[idx + 1],
+      target = $("#target").valueAsNumber;
+    $("#warning").innerHTML =
+      "<h3>" +
+      icon(sample.warning ? "storm" : "field") +
+      " " +
+      (sample.warning
+        ? L("Mock cyclone warning", "নমুনা ঘূর্ণিঝড়ের সতর্কতা")
+        : L("No mock warning", "নমুনা সতর্কতা নেই")) +
+      "</h3><p>" +
+      L(
+        sample.damage + " of " + sample.plots + " sample plots report damage. ",
+        sample.plots + "টি নমুনা জমির মধ্যে " + sample.damage + "টিতে ক্ষতি। ",
+      ) +
+      (sample.warning
+        ? L(
+            "Pause field visits now and follow official instructions.",
+            "এখন মাঠের কাজ বন্ধ রেখে সরকারি নির্দেশ মানুন।",
+          )
+        : L("Call affected growers today.", "আজ ক্ষতিগ্রস্ত চাষিদের ফোন করুন।")) +
+      "</p>";
+    $("#price").textContent =
+      L("Sample price ₹", "নমুনা দর ₹") +
+      current +
+      L(" per quintal, previously ₹", " প্রতি কুইন্টাল, আগে ₹") +
+      prev +
+      ". " +
+      (!$("#target").checkValidity() || !target
+        ? L("Enter a valid target.", "সঠিক লক্ষ্য লিখুন।")
+        : current >= target
+          ? L("Target reached.", "লক্ষ্য পূরণ হয়েছে।")
+          : L("Below target.", "লক্ষ্যের নিচে।"));
+  }
+  $("#village").onchange = refresh;
+  $("#target").oninput = refresh;
+  $("#produce").onchange = () => {
+    $("#target").value = [2400, 1100, 5500][Number($("#produce").value)];
+    refresh();
+  };
+  refresh();
+}
 function memory() {
   showDialog(
     L("What do you remember?", "কী মনে আছে?"),
@@ -463,7 +555,13 @@ function render() {
   }
   main.insertAdjacentHTML(
     "beforeend",
-    "<footer>" +
+    '<div class="extension">' +
+      btn(
+        "village",
+        L("Village alerts · Exercise", "গ্রামের খবর · অনুশীলন"),
+        "field",
+      ) +
+      "</div><footer>" +
       icon("lock") +
       source() +
       " · " +
@@ -492,7 +590,10 @@ async function send(kind, extra = {}) {
     });
     const out = await response.json();
     if (!response.ok) {
-      if (response.status === 401 || response.status === 409) {
+      if (
+        response.status === 401 ||
+        (response.status === 409 && kind !== "open")
+      ) {
         location.reload();
         return;
       }
@@ -642,6 +743,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "close") return modal.close();
+  if (a === "village") return village();
   if (a === "calendar") return downloadReminder();
   if (a === "listen") return listen();
   if (a === "mic")
