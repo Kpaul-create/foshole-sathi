@@ -1,0 +1,20 @@
+Codex app-server / Geniffy MCP 2026-12-13T19:05:40.217Z
+Space team_foshole_sathi_2026
+Client ready Codex
+mcpServerStatus/list geniffy bearerToken 13 tools
+mcpServer/tool/call briefing OK
+mcpServer/tool/call remember OK
+Project note: Foshole Sathi uses the confirmed spray date in the Geniffy diary for its ten-day follow-up. Keep AI summaries read-only. Recheck date rollover with node --test tests/diary.test.js.
+mcpServer/tool/call briefing OK
+Briefing complete. Learning pending.
+Temporary scoped key revoked
+
+Codex app-server / Geniffy MCP 2026-12-13T19:07:20.009Z
+Space team_foshole_sathi_2026
+Client ready Codex
+mcpServerStatus/list geniffy bearerToken 13 tools
+mcpServer/tool/call briefing OK
+mcpServer/tool/call briefing OK
+mcpServer/tool/call search OK
+Matched saved note: Foshole Sathi takes the ten-day follow-up date from the confirmed spray date in the Geniffy diary.
+Temporary scoped key revoked
