@@ -562,3 +562,8 @@ pre {
     transition: none !important;
   }
 }
+.calendar {
+  margin: 0 0 14px;
+  border-color: var(--line);
+  width: 100%;
+}

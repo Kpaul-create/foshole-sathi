@@ -79,10 +79,18 @@ export function decide(state) {
     choices = ["spray", "worse", "storm", "rain"];
   } else if (last?.kind === "better") {
     next = "monitor";
-    when = shift(day, 2);
+    when = shift(last.date, 2);
+    if (when <= day) {
+      next = "report";
+      when = day;
+    }
   } else if (last?.kind === "dry") {
     next = "moisture";
-    when = shift(day, 1);
+    when = shift(last.date, 1);
+    if (when <= day) {
+      next = "report";
+      when = day;
+    }
   } else if (last?.kind === "inspect") {
     next = "report";
   } else if (last?.kind === "clear") {
@@ -106,7 +114,13 @@ export function advance(previous, input) {
       );
       if (!sameSeason) {
         state.archive.push({ field: state.field, events: state.events });
-        state.events = [];
+        const returning = state.archive.findIndex((a) =>
+          ["plot", "crop", "sown", "season"].every(
+            (k) => a.field[k] === field[k],
+          ),
+        );
+        state.events =
+          returning < 0 ? [] : state.archive.splice(returning, 1)[0].events;
       }
     }
     state.field = field;
@@ -154,5 +168,5 @@ export function advance(previous, input) {
     state.events.push({ date, kind });
   }
   state.version++;
-  return { state, note, correct };
+  return { state, note, correct, profile: kind === "profile" };
 }

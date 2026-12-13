@@ -37,7 +37,7 @@ test("Geniffy • isolated save, wait, return, retrieve, correct, erase", async 
     const back = await recall(id, "Did I use a spray for leaf spots?", {
       context: true,
     });
-    console.log("Synthetic recall", back.briefing, back.context);
+    assert.match(back.briefing + " " + back.context, /spray|leaf spots/i);
     assert.equal(back.state.events.at(-1).kind, "spray");
     assert.ok(back.context);
     back.state.day = shift(day, 10);

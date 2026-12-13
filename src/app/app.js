@@ -8,7 +8,7 @@ const steps = {
   report: [
     "What do you see in the field?",
     "জমিতে কী দেখছেন?",
-    "Report a change today. Say “leaf spots” or tap a picture.",
+    "Report a change today. Say “patay daag” or tap a picture.",
     "আজ জমির খবর জানান। বলুন, পাতায় দাগ, অথবা নিচের ছবি ছুঁয়ে দিন।",
   ],
   approval: [
@@ -380,10 +380,19 @@ function render() {
       "</h2>" +
       listen +
       "</div>" +
-      form({ sown }) +
+      form({ sown, season: "boro" }) +
       "</section>";
   } else {
     const { choices, when, next, storm } = data.advice;
+    const appointment =
+      when > data.day
+        ? btn(
+            "calendar",
+            L("Save reminder", "তারিখ রাখুন"),
+            "calendar",
+            "calendar",
+          )
+        : "";
     const ret =
       next === "wait"
         ? btn(
@@ -425,6 +434,7 @@ function render() {
       step[2 + +bn] +
       "</p>" +
       ret +
+      appointment +
       btn("mic", L("Speak in Bengali", "বাংলায় বলুন"), "mic", "primary voice") +
       '<div class="choices">' +
       choices.map((k) => btn(k, w(k), k, "report " + k)).join("") +
@@ -632,6 +642,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "close") return modal.close();
+  if (a === "calendar") return downloadReminder();
   if (a === "listen") return listen();
   if (a === "mic")
     return showDialog(
@@ -666,4 +677,32 @@ document.addEventListener("click", (e) => {
   if (["spray", "clear"].includes(a)) return confirmReport(a);
   send(a.replace("confirm-", ""));
 });
+// The browser creates this file only on request. No external calendar service.
+function downloadReminder() {
+  const day = data.advice.when.replaceAll("-", "");
+  const stamp =
+    new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const title = L("Check field", "জমি দেখুন");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Team Android//Foshole Sathi//EN",
+    "BEGIN:VEVENT",
+    "UID:" + crypto.randomUUID() + "@foshole.local",
+    "DTSTAMP:" + stamp,
+    "DTSTART;VALUE=DATE:" + day,
+    "SUMMARY:" + title + " (" + data.field.plot + ")",
+    "DESCRIPTION:Demo only. Check official warnings before fieldwork.",
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ];
+  const link = document.createElement("a");
+  link.download = "field-" + day + ".ics";
+  link.href = URL.createObjectURL(
+    new Blob([lines.join("\r\n")], { type: "text/calendar" }),
+  );
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 send("open");

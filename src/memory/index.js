@@ -44,7 +44,7 @@ export async function recall(id, cue, { context = false, first = false } = {}) {
 }
 export async function remember(
   id,
-  { state, note, correct = false, wait = false },
+  { state, note, correct = false, profile = false, wait = false },
 ) {
   const mem = space_for(id);
   if (!mem) {
@@ -56,7 +56,6 @@ export async function remember(
     return;
   }
   if (note) {
-    const profile = note.includes("my current plot is");
     if (correct) {
       const source = await mem.sources.wait(state.profileSource);
       if (source.status !== "learned")
