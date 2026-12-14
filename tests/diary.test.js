@@ -120,4 +120,38 @@ test("HTTP isolation, consent, retries, stale writes, return, erasure and key bo
       await (await fetch(url + path)).text(),
       /GENIFFY_API_KEY/,
     );
+  await t.test(
+    "Every diary prompt has distinct Bengali and English audio",
+    async () => {
+      async function audio(name) {
+        const res = await fetch(url + "/audio/" + name + ".mp3");
+        assert.equal(res.status, 200, name);
+        assert.equal(res.headers.get("content-type"), "audio/mpeg", name);
+        const clip = Buffer.from(await res.arrayBuffer());
+        assert.ok(clip.length > 0, name);
+        return clip;
+      }
+      for (const prompt of [
+        "start",
+        "report",
+        "approval",
+        "wait",
+        "result",
+        "after",
+        "monitor",
+        "rain",
+        "moisture",
+        "water",
+        "shelter",
+        "shelterDamage",
+        "call",
+      ]) {
+        const [bn, en] = await Promise.all([
+          audio(prompt),
+          audio("en" + prompt),
+        ]);
+        assert.ok(!bn.equals(en), prompt);
+      }
+    },
+  );
 });

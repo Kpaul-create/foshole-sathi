@@ -1,14 +1,14 @@
 const steps = {
   start: [
-    "Start with a sample field",
+    "Set up your field",
     "নমুনা জমি দিয়ে শুরু করুন",
-    "Choose a field and allow the diary to save your test reports.",
+    "Choose your crop and field details, then give permission to save the sample diary.",
     "নমুনা জমি বেছে নিন। শুধু পরীক্ষার তথ্য সঞ্চয় করতে সম্মতি দিন।",
   ],
   report: [
     "What do you see in the field?",
     "জমিতে কী দেখছেন?",
-    "Report a change today. Say “patay daag” or tap a picture.",
+    "Report a change today. Say “leaf spots” or tap a picture.",
     "আজ জমির খবর জানান। বলুন, পাতায় দাগ, অথবা নিচের ছবি ছুঁয়ে দিন।",
   ],
   approval: [
@@ -82,7 +82,7 @@ const $ = (s) => document.querySelector(s);
 const main = $("main"),
   modal = $("dialog"),
   toast = $("#toast");
-let bn = localStorage.lang !== "en",
+let bn = localStorage.lang === "bn",
   data,
   busy = false,
   timer,
@@ -125,6 +125,7 @@ const words = {
 };
 const w = (k) => L(...words[k]);
 const icons = {
+  bell: "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0M12 2v1",
   sound: "M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8M18 4q8 8 0 16",
   mic: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6",
   calendar:
@@ -185,10 +186,18 @@ function msg(text) {
   timer = setTimeout(() => (toast.hidden = true), 5400);
 }
 function stop() {
+  playbackLabel(false);
   audio?.pause();
-  window.speechSynthesis?.cancel();
   recognizer?.abort();
   recognizer = null;
+}
+function playbackLabel(playing) {
+  const control = $(".listen");
+  if (!control) return;
+  control.classList.toggle("playing", playing);
+  control.innerHTML = playing
+    ? icon("close") + L("Stop", "থামান")
+    : icon("sound") + L("Listen", "শুনুন");
 }
 function showDialog(title, body) {
   modal.innerHTML =
@@ -206,6 +215,101 @@ function source() {
     ? "Geniffy"
     : L("Local rehearsal", "স্থানীয় ডেমো");
 }
+function cropPicture(k) {
+  const drawings = {
+    paddy:
+      '<path fill="#56933c" d="M27 59Q12 50 10 21Q23 33 27 51Q23 21 37 8Q34 36 30 48Q39 31 55 29Q39 43 31 59Z"/><path fill="none" stroke="#a07121" stroke-width="2" d="M27 58Q30 3 50 13M27 57Q30 12 12 17"/>' +
+      Array.from(
+        { length: 6 },
+        (_, i) =>
+          '<ellipse fill="#ebb12b" cx="' +
+          (31 + i * 4) +
+          '" cy="' +
+          (13 + (i - 2) ** 2) +
+          '" rx="3.1" ry="6"/><ellipse fill="#f5c84a" cx="' +
+          (25 - i * 3.5) +
+          '" cy="' +
+          (19 + (i - 2) ** 2) +
+          '" rx="2.9" ry="5.2"/>',
+      ).join(""),
+    potato:
+      '<path d="M28 28Q5 29 6 9Q24 7 28 28" fill="#70a83e"/><path d="M25 29Q26 7 46 9Q44 24 25 29" fill="#368157"/><path d="M8 36C12 20 39 15 42 32S37 53 22 55Q1 60 8 36" fill="#d99747"/><path d="M24 47C26 29 48 24 55 36S60 57 42 58Q24 60 24 47" fill="#f2bf6b"/><path d="M15 39h1m11-10h1m6 16h1m9-7h1m4 13h1" stroke="#a76a31" stroke-width="3.2" stroke-linecap="round"/>',
+    jute: '<path d="M32 59L30 12M32 51L13 29M32 44L52 22" fill="none" stroke="#457530" stroke-width="3"/><path d="M32 35Q13 20 30 3Q45 19 32 35" fill="#89b934"/><path d="M30 47Q8 45 5 22Q27 25 30 47" fill="#3c9a59"/><path d="M34 41Q33 21 57 15Q56 39 34 41M33 54Q43 39 61 41Q49 59 33 54" fill="#277b4b"/><path d="M31 35L30 11M30 47L12 30M34 41L50 23M33 54L52 45" fill="none" stroke="#d8ed90" stroke-width="1.5"/>',
+  };
+  return (
+    '<svg class="cropArt" viewBox="0 0 64 64" aria-hidden="true">' +
+    drawings[k] +
+    "</svg>"
+  );
+}
+function crops(field) {
+  return (
+    "<fieldset><legend>" +
+    L("What are you growing?", "কী চাষ করছেন?") +
+    '</legend><div class="cropOptions">' +
+    ["paddy", "potato", "jute"]
+      .map(
+        (k) =>
+          '<label class="crop"><input required type="radio" name="crop" value="' +
+          k +
+          '" ' +
+          ((field.crop || "paddy") === k ? "checked" : "") +
+          "><span>" +
+          cropPicture(k) +
+          w(k) +
+          "</span></label>",
+      )
+      .join("") +
+    "</div></fieldset>"
+  );
+}
+function language() {
+  return (
+    '<div class="languages" role="group" aria-label="Language / ভাষা">' +
+    ["en", "bn"]
+      .map(
+        (lang) =>
+          '<button type="button" data-action="' +
+          lang +
+          '" lang="' +
+          lang +
+          '" aria-pressed="' +
+          (lang === (bn ? "bn" : "en")) +
+          '">' +
+          (lang === "bn" ? "বাংলা" : "English") +
+          "</button>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function switchLanguage(lang) {
+  const form = $("main form");
+  const draft = form ? Object.fromEntries(new FormData(form)) : null;
+  bn = lang === "bn";
+  localStorage.lang = lang;
+  toast.hidden = true;
+  render();
+  if (draft) {
+    const inputs = $("main form").elements;
+    for (const [name, value] of Object.entries(draft)) {
+      if (name === "consent") inputs[name].checked = true;
+      else inputs[name].value = value;
+    }
+    showSowingDate(inputs.sown);
+  }
+  document
+    .querySelector('[data-action="' + lang + '"]')
+    .focus({ preventScroll: true });
+}
+function showSowingDate(input) {
+  input.nextElementSibling.textContent = input.value
+    ? date(input.value, true)
+    : "";
+}
+document.addEventListener("input", (event) => {
+  if (event.target.name === "sown") showSowingDate(event.target);
+});
 function form(field) {
   const select = (id, title, keys) =>
     "<label>" +
@@ -228,18 +332,22 @@ function form(field) {
       .join("") +
     "</select></label>";
   return (
-    '<form><div class="inputs">' +
+    '<form><div class="field-grid">' +
+    crops(field) +
+    '<div class="inputs">' +
     select("plot", L("Plot", "জমি"), "north pond river") +
-    select("crop", L("Crop", "ফসল"), "paddy potato jute") +
     select("season", L("Season", "মরসুম"), "aman boro aus rabi kharif") +
     select("soil", L("Soil", "মাটি"), "clay loam sand") +
     "<label>" +
-    L("Sown on", "বীজ বোনার তারিখ") +
+    L("Sown on", "বোনার তারিখ") +
+    '<span class="sowing">' +
     '<input name="sown" type="date" min="2000-01-01" required max="' +
     data.day +
     '" value="' +
     field.sown +
-    '"></label></div>' +
+    '"><span aria-hidden="true">' +
+    date(field.sown, true) +
+    '</span></span></label></div></div><div class="savebar">' +
     (data.field
       ? "<p>" +
         L(
@@ -249,8 +357,8 @@ function form(field) {
         "</p>"
       : '<label class="consent"><input type="checkbox" required name="consent">' +
         L(
-          "I agree to save this sample field and my test reports in ",
-          "নমুনা জমি ও পরীক্ষার তথ্য রাখতে রাজি আছি। স্থান: ",
+          "Save my sample field and reports in ",
+          "নমুনা জমি ও রিপোর্ট সংরক্ষণে রাজি আছি। স্থান: ",
         ) +
         source() +
         L(". I can erase them anytime.", "। যেকোনো সময় মুছতে পারি।") +
@@ -260,7 +368,7 @@ function form(field) {
       ? L("Save correction", "সংশোধন করুন")
       : L("Open field diary", "জমির খাতা খুলুন")) +
     icon("arrow") +
-    "</button></form>"
+    "</button></div></form>"
   );
 }
 function history(events) {
@@ -390,7 +498,7 @@ function village() {
 }
 function memory() {
   showDialog(
-    L("What do you remember?", "কী মনে আছে?"),
+    L("Saved field history", "জমির আগের তথ্য"),
     "<p>" +
       source() +
       " · " +
@@ -412,7 +520,7 @@ function memory() {
         )
         .join("") +
       "<details><summary>" +
-      L("View original memory notes", "মূল নোট দেখুন") +
+      L("View original memory notes", "মূল নোট দেখুন (ইংরেজি)") +
       "</summary><h4>briefing()</h4><pre>" +
       escapeText(data.briefing || L("Nothing learned yet.", "এখনও তথ্য নেই।")) +
       "</pre><h4>context()</h4><pre>" +
@@ -423,13 +531,15 @@ function memory() {
 }
 function render() {
   document.documentElement.lang = bn ? "bn" : "en";
+  document.title = L("Foshole Sathi · Field diary", "ফসলে সাথী · জমির খাতা");
   const f = data.field;
   $("header").innerHTML =
     '<nav><strong><img src="icon.svg" alt="">' +
     L("Foshole Sathi", "ফসলে সাথী") +
     "</strong><div>" +
     (f ? btn("memory", L("Memory", "স্মৃতি"), "book") : "") +
-    btn("lang", L("বাংলা", "English"), "globe", "outline") +
+    btn("village", L("Village alerts", "গ্রামের খবর"), "bell", "village") +
+    language() +
     "</div></nav>";
   const s = data.advice?.next || "start";
   const step = steps[s];
@@ -439,7 +549,7 @@ function render() {
     icon("calendar") +
     date(data.day, true) +
     " · " +
-    L("Demo", "ডেমো") +
+    L("Sample farm", "নমুনা খামার") +
     "</span><h1>" +
     (f ? w(f.plot) : L("Your field diary", "আপনার জমির খাতা")) +
     "</h1>" +
@@ -456,8 +566,8 @@ function render() {
         "</small>"
       : "<span>" +
         L(
-          "Bengali voice guidance for each plot",
-          "প্রতি জমির জন্য বাংলায় পরামর্শ",
+          "Track your crops and hear what to do next.",
+          "ফসলের খবর রাখুন, পরের কাজটি শুনে নিন।",
         ) +
         "</span>") +
     "</div></section>";
@@ -527,7 +637,7 @@ function render() {
       "</p>" +
       ret +
       appointment +
-      btn("mic", L("Speak in Bengali", "বাংলায় বলুন"), "mic", "primary voice") +
+      btn("mic", L("Speak in English", "বাংলায় বলুন"), "mic", "primary voice") +
       '<div class="choices">' +
       choices.map((k) => btn(k, w(k), k, "report " + k)).join("") +
       "</div></section>" +
@@ -555,13 +665,7 @@ function render() {
   }
   main.insertAdjacentHTML(
     "beforeend",
-    '<div class="extension">' +
-      btn(
-        "village",
-        L("Village alerts · Exercise", "গ্রামের খবর · অনুশীলন"),
-        "field",
-      ) +
-      "</div><footer>" +
+    "<footer>" +
       icon("lock") +
       source() +
       " · " +
@@ -647,17 +751,18 @@ async function send(kind, extra = {}) {
 }
 function listen() {
   stop();
-  const k = data.advice?.next || "start";
-  if (bn) {
-    audio = new Audio("/audio/" + k + ".mp3");
-    audio.play().catch(() => msg("শুনতে আবার চাপুন"));
-  } else if (window.speechSynthesis) {
-    const speech = new SpeechSynthesisUtterance(
-      steps[k][0] + ". " + steps[k][2],
-    );
-    speech.lang = "en-IN";
-    speechSynthesis.speak(speech);
-  } else msg("No system voice. Switch to বাংলা for recorded prompts.");
+  const key = data.advice?.next || "start";
+  const clip = (audio = new Audio("/audio/" + (bn ? "" : "en") + key + ".mp3"));
+  clip.onplaying = () => {
+    if (clip === audio) playbackLabel(true);
+  };
+  clip.onended = clip.onpause = () => {
+    if (clip === audio) playbackLabel(false);
+  };
+  clip.play().catch((e) => {
+    if (e.name !== "AbortError" && audio === clip)
+      msg(L("Tap Listen to retry.", "শুনতে আবার চাপুন"));
+  });
 }
 function record() {
   const Recognition =
@@ -671,25 +776,43 @@ function record() {
     );
   stop();
   const r = (recognizer = new Recognition());
-  r.lang = "bn-IN";
+  r.lang = bn ? "bn-IN" : "en-IN";
   r.onstart = () => msg(L("Listening…", "শুনছি…"));
   r.onresult = (e) => {
     const transcript = e.results[0][0].transcript;
-    const phrases = {
-      spots: /দাগ|ছোপ/,
-      rain: /বৃষ্টি/,
-      storm: /ঘূর্ণি|সতর্ক/,
-      damage: /ক্ষতি/,
-      flood: /জল|পানি|বন্যা/,
-      dry: /শুক|শুষ্ক/,
-      spray: /স্প্রে|স্প্রে করেছি/,
-      better: /কম|ভালো/,
-      worse: /বাড়|বেড়|ছড়/,
-      same: /একই|বদলায়নি/,
-      clear: /বিপদমুক্ত|কেটে গেছে/,
-      inspect: /নতুন|দেখেছি/,
-    };
-    const hit = data.advice.choices.find((k) => phrases[k].test(transcript));
+    const phrases = !bn
+      ? {
+          spots: /spot|lesion/i,
+          rain: /rain/i,
+          storm: /cyclone|warning/i,
+          damage: /damage/i,
+          flood: /flood|water/i,
+          dry: /dry/i,
+          spray: /spray/i,
+          better: /better|fewer|less|improv|reduc/i,
+          worse: /spread|more|worse/i,
+          same: /same|unchanged|no change/i,
+          clear: /all clear|all-clear/i,
+          inspect: /check|inspect/i,
+        }
+      : {
+          spots: /দাগ|ছোপ/,
+          rain: /বৃষ্টি/,
+          storm: /ঘূর্ণি|সতর্ক/,
+          damage: /ক্ষতি/,
+          flood: /জল|পানি|বন্যা/,
+          dry: /শুক|শুষ্ক/,
+          spray: /স্প্রে|স্প্রে করেছি/,
+          better: /কম|ভালো/,
+          worse: /বাড়|বেড়|ছড়/,
+          same: /একই|বদলায়নি/,
+          clear: /বিপদমুক্ত|কেটে গেছে/,
+          inspect: /নতুন|দেখেছি/,
+        };
+    const hit =
+      data.advice.choices.find(
+        (k) => transcript.trim().toLowerCase() === w(k).toLowerCase(),
+      ) || data.advice.choices.find((k) => phrases[k].test(transcript));
     toast.hidden = true;
     if (hit) confirmReport(hit, transcript);
     else msg(L("Couldn’t match that. Tap a report.", "বুঝিনি। নিচের ছবি চাপুন।"));
@@ -735,27 +858,26 @@ document.addEventListener("submit", (e) => {
 document.addEventListener("click", (e) => {
   const a = e.target.closest("button")?.dataset.action;
   if (!a || busy) return;
-  stop();
-  if (a === "lang") {
-    bn = !bn;
-    localStorage.lang = bn ? "bn" : "en";
-    render();
+  if (a === "listen" && audio && !audio.paused) {
+    stop();
     return;
   }
+  stop();
+  if (a === "en" || a === "bn") return switchLanguage(a);
   if (a === "close") return modal.close();
   if (a === "village") return village();
   if (a === "calendar") return downloadReminder();
   if (a === "listen") return listen();
   if (a === "mic")
     return showDialog(
-      L("Bengali voice input", "বাংলায় বলুন"),
+      L("Speak in English", "বাংলায় বলুন"),
       "<p>" +
         L(
           "Your browser may send speech to its voice service. Use only sample phrases. We save only the report you confirm.",
           "ব্রাউজার শব্দ তার পরিষেবায় পাঠাতে পারে। শুধু নমুনা কথা বলুন। নিশ্চিত করা খবরটুকুই রাখি।",
         ) +
         "</p><p>" +
-        data.advice.choices.map((k) => words[k][1]).join(" · ") +
+        data.advice.choices.map(w).join(" · ") +
         "</p>" +
         btn("record", L("Start microphone", "মাইক চালু করুন"), "mic", "primary"),
     );
@@ -793,8 +915,11 @@ function downloadReminder() {
     "UID:" + crypto.randomUUID() + "@foshole.local",
     "DTSTAMP:" + stamp,
     "DTSTART;VALUE=DATE:" + day,
-    "SUMMARY:" + title + " (" + data.field.plot + ")",
-    "DESCRIPTION:Demo only. Check official warnings before fieldwork.",
+    "SUMMARY:" + title + " (" + w(data.field.plot) + ")",
+    L(
+      "DESCRIPTION:Demo only. Check official warnings before fieldwork.",
+      "DESCRIPTION:নমুনা। সরকারি নির্দেশ দেখুন।",
+    ),
     "END:VEVENT",
     "END:VCALENDAR",
     "",
