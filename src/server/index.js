@@ -153,6 +153,7 @@ async function api(req, res) {
 const types = {
   "index.html": "text/html",
   "app.js": "text/javascript",
+  "speech.js": "text/javascript",
   "style.css": "text/css",
   "fields.svg": "image/svg+xml",
   "icon.svg": "image/svg+xml",

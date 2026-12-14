@@ -90,7 +90,9 @@ Open [127.0.0.1:3030](http://127.0.0.1:3030) and check the consent line says **G
 4. Switch to **বাংলা** and press **শুনুন** (Listen). The question means “Did the spots get better?” Switch back to **English**, open **Memory** and expand the original notes. Geniffy may take a minute to learn new facts.
 5. Report **Fewer spots**, then try **Storm damage** and **Cyclone warning**. Confirm the simulated all-clear. Edit the plot, review the archive and finish with **Forget me**.
 
-Speech input needs a compatible browser, permission and possibly a network connection. Try “leaf spots” in English or “patay daag” in Bengali. The browser may process audio externally. Only confirmed selections reach our server. The recorded prompts in both languages and the tap controls work without a speech engine. The video uses synthetic narration and the same Bengali follow-up audio as the app. Live memory still requires connectivity. The app assumes one test farmer per browser profile. Use a separate browser profile for a second farmer. Production would require authenticated accounts, shared-device sign-out and field validation.
+Speech input needs a compatible browser, permission and possibly a network connection. Try “leaf spots” in English or “patay daag” in Bengali. The app matches short phrases to the choices on screen. Confirm the suggested report or tap a picture if the phrase is unclear. The browser may process audio externally. Only confirmed selections reach our server. Recorded prompts and tap controls work without a speech engine. The video uses synthetic narration and the same Bengali follow-up audio as the app.
+
+Live memory requires connectivity. The app assumes one test farmer per browser profile. Use a separate browser profile for a second farmer. Production would require authenticated accounts, shared-device sign-out and field validation.
 
 ### Tests
 
@@ -99,7 +101,7 @@ npm test
 npm run test:live
 ```
 
-The local suite checks all 13 prompts in both languages along with isolation, consent, date rollover, warning priority, stale requests, correction and deletion. The live test uses the configured account, waits for Geniffy learning, checks retrieval and correction, then erases its random test space in a finally block. It uses account quota.
+The local suite checks speech matching and all 13 prompts in both languages along with isolation, consent, date rollover, warning priority, stale requests, correction and deletion. The live test uses the configured account, waits for Geniffy learning, checks retrieval and correction, then erases its random test space in a finally block. It uses account quota.
 
 ## Team
 

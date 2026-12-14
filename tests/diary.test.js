@@ -115,11 +115,11 @@ test("HTTP isolation, consent, retries, stale writes, return, erasure and key bo
     "/server/index.js",
   ])
     assert.equal((await fetch(url + path)).status, 404);
-  for (const path of ["/", "/app.js", "/style.css"])
-    assert.doesNotMatch(
-      await (await fetch(url + path)).text(),
-      /GENIFFY_API_KEY/,
-    );
+  for (const path of ["/", "/app.js", "/speech.js", "/style.css"]) {
+    const response = await fetch(url + path);
+    assert.equal(response.status, 200, path);
+    assert.doesNotMatch(await response.text(), /GENIFFY_API_KEY/);
+  }
   await t.test(
     "Every diary prompt has distinct Bengali and English audio",
     async () => {

@@ -1,3 +1,5 @@
+import { matchReport } from "./speech.js";
+
 const steps = {
   start: [
     "Set up your field",
@@ -188,8 +190,9 @@ function msg(text) {
 function stop() {
   playbackLabel(false);
   audio?.pause();
-  recognizer?.abort();
+  const pending = recognizer;
   recognizer = null;
+  pending?.abort();
 }
 function playbackLabel(playing) {
   const control = $(".listen");
@@ -777,56 +780,35 @@ function record() {
   stop();
   const r = (recognizer = new Recognition());
   r.lang = bn ? "bn-IN" : "en-IN";
-  r.onstart = () => msg(L("Listening…", "শুনছি…"));
+  r.onstart = () => {
+    if (recognizer === r) msg(L("Listening…", "শুনছি…"));
+  };
   r.onresult = (e) => {
+    if (recognizer !== r) return;
     const transcript = e.results[0][0].transcript;
-    const phrases = !bn
-      ? {
-          spots: /spot|lesion/i,
-          rain: /rain/i,
-          storm: /cyclone|warning/i,
-          damage: /damage/i,
-          flood: /flood|water/i,
-          dry: /dry/i,
-          spray: /spray/i,
-          better: /better|fewer|less|improv|reduc/i,
-          worse: /spread|more|worse/i,
-          same: /same|unchanged|no change/i,
-          clear: /all clear|all-clear/i,
-          inspect: /check|inspect/i,
-        }
-      : {
-          spots: /দাগ|ছোপ/,
-          rain: /বৃষ্টি/,
-          storm: /ঘূর্ণি|সতর্ক/,
-          damage: /ক্ষতি/,
-          flood: /জল|পানি|বন্যা/,
-          dry: /শুক|শুষ্ক/,
-          spray: /স্প্রে|স্প্রে করেছি/,
-          better: /কম|ভালো/,
-          worse: /বাড়|বেড়|ছড়/,
-          same: /একই|বদলায়নি/,
-          clear: /বিপদমুক্ত|কেটে গেছে/,
-          inspect: /নতুন|দেখেছি/,
-        };
-    const hit =
-      data.advice.choices.find(
-        (k) => transcript.trim().toLowerCase() === w(k).toLowerCase(),
-      ) || data.advice.choices.find((k) => phrases[k].test(transcript));
+    const hit = matchReport(
+      transcript,
+      bn ? "bn" : "en",
+      data.advice.choices,
+      w,
+    );
     toast.hidden = true;
     if (hit) confirmReport(hit, transcript);
     else msg(L("Couldn’t match that. Tap a report.", "বুঝিনি। নিচের ছবি চাপুন।"));
   };
-  r.onerror = () =>
+  r.onerror = () => {
+    if (recognizer !== r) return;
     msg(
       L("Voice input failed. Tap a report.", "কথা শোনা যায়নি। নিচের ছবি চাপুন।"),
     );
+  };
   r.onend = () => {
-    recognizer = null;
+    if (recognizer === r) recognizer = null;
   };
   try {
     r.start();
   } catch {
+    if (recognizer === r) recognizer = null;
     msg(L("Use the buttons below.", "নিচের ছবি চাপুন।"));
   }
 }
