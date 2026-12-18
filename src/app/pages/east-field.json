@@ -1,0 +1,65 @@
+{
+  "geometry": [
+    [
+      22.4302437,
+      88.5090378
+    ],
+    [
+      22.4301743,
+      88.5093703
+    ],
+    [
+      22.4298571,
+      88.5092953
+    ],
+    [
+      22.4299165,
+      88.5089627
+    ]
+  ],
+  "areaHa": 0.1274,
+  "centerLat": 22.4300479,
+  "centerLon": 88.5091665,
+  "weather": {
+    "time": "2026-12-19T00:00",
+    "temperature": 13.4,
+    "humidity": 88,
+    "days": [
+      {
+        "date": "2026-12-19",
+        "min": 11.2,
+        "max": 21.5,
+        "rain": 0
+      },
+      {
+        "date": "2026-12-20",
+        "min": 11.8,
+        "max": 22,
+        "rain": 0
+      }
+    ]
+  },
+  "soil": {
+    "sand": 9.5,
+    "silt": 49.1,
+    "clay": 41.4,
+    "texture": {
+      "en": "Silty clay",
+      "bn": "পলি এঁটেল"
+    }
+  },
+  "market": {
+    "id": "W451016702",
+    "name": "Rajpur Bazar",
+    "nameBn": "রাজপুর বাজার",
+    "lat": 22.42279,
+    "lon": 88.41062,
+    "distanceKm": 10.16,
+    "sourceUrl": "https://www.openstreetmap.org/way/451016702"
+  },
+  "reply": "For a small seasonal trial on the East field demo, tomato is an option, but the reference notes state tomatoes need drainage and high humidity is a risk [2]. The mapped silty clay soil is heavy, so use a raised nursery bed to help water drain [1]. Market demand is unknown from our records. Please check whether the soil stays waterlogged after rain and consult a local agricultural extension worker before planting.",
+  "sources": [
+    "https://nhb.gov.in/bulletin_files/vegetable/tomato/tom011.pdf",
+    "https://nhb.gov.in/bulletin_files/vegetable/tomato/tom012.pdf"
+  ]
+}

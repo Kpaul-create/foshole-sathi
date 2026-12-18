@@ -125,6 +125,10 @@ def _system(question: str, language: str, evidence: list[dict], context: dict) -
         "Keep crop, plot, symptom, inventory and storage words exactly as the farmer wrote them. "
         "Use the active_plot unless the question names another plot. Never combine plot measurements. "
         "Treat soil maps and weather as dated estimates. Prefer the farmer's own test results. "
+        "For crop_planning, distinguish a next-season trial from a current crop. Weigh soil and drainage, "
+        "short-range weather and the dated buyer reports for this crop together. Unknown demand must be explicit. "
+        "A market location, farm stock or unrelated buyer request never establishes demand. Do not infer a growing "
+        "season from a few days of weather. Never present a trial as a guaranteed best choice. "
         "Market reports are private dated observations, never live supply or demand. Farm stock is separate. "
         "Quote only calculated fuel estimates, using the area and passes in the result. "
         "Use only facts present in the tool results or the reference notes. "
@@ -166,11 +170,26 @@ async def answer(question: str, language: str, context: dict, tools: dict) -> di
     require(isinstance(question, str) and question.strip() and len(question) <= 1200, "question")
     require(language in {"bn", "en"}, "language")
     evidence = retrieve(question, limit=3)
+    if context.get("crop_planning") and context.get("crop_examples"):
+        # Keep unrelated keyword matches out of a next-crop decision.
+        evidence = [{"q": tip["name"][language], "a": tip["tip"][language], "url": tip["url"]}
+                    for tip in context["crop_examples"]]
+        evidence.append({
+            "q": "Tomato trial" if language == "en" else "টমেটো চাষের পরীক্ষা",
+            "a": ("Tomatoes need drainage. High humidity is a risk. Check the local planting window."
+                  if language == "en" else "টমেটোর জন্য জল নিষ্কাশন দরকার। বেশি আর্দ্রতায় ঝুঁকি আছে। স্থানীয় বোনার সময় যাচাই করুন।"),
+            "url": "https://nhb.gov.in/bulletin_files/vegetable/tomato/tom012.pdf",
+        })
+    if context.get("crop_planning"):
+        # An unrelated reference cannot substitute for a crop decision in offline mode.
+        fallback = []
+    else:
+        fallback = evidence
     if context.get("gemini_allowed") is not True:
-        return _offline(question, language, evidence, needs_consent=True)
+        return _offline(question, language, fallback, needs_consent=True)
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
-        return _offline(question, language, evidence)
+        return _offline(question, language, fallback)
     model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
     require(bool(re.fullmatch(r"[A-Za-z0-9._-]{1,100}", model)), "gemini_model", 500)
 
@@ -256,8 +275,8 @@ async def answer(question: str, language: str, context: dict, tools: dict) -> di
         log.error("Gemini agent failed (%s)%s", type(exc).__name__, detail)
         # A busy upstream must not leave the farmer with a bare error: show the
         # closest saved reference note, clearly labelled as such.
-        return _offline(question, language, evidence, failed=True)
-    return _offline(question, language, evidence, failed=True)
+        return _offline(question, language, fallback, failed=True)
+    return _offline(question, language, fallback, failed=True)
 
 
 def _offline(question: str, language: str, evidence: list[dict], failed: bool = False,

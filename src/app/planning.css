@@ -1,0 +1,20 @@
+.plan-box{background:#fffefa;border:1px solid #dce6dc;border-radius:18px;padding:clamp(16px,2.2vw,26px);display:flex;flex-direction:column;gap:12px;min-width:0;overflow-wrap:anywhere;line-height:1.48;color:#183d30}
+.plan-box h2,.plan-box p{margin:0}
+.plan-box h2{display:flex;gap:10px;align-items:center;font-size:20px}
+.plan-box h2 svg{flex:none}
+.plan-box p,.plan-box small{font-size:14px;color:#476252}
+.plan-box a{font-size:14px;text-underline-offset:3px}
+.budget-total,.lead-links,.lead-links a,.drill-option{display:flex;align-items:center;gap:9px}
+.lead-links{flex-wrap:wrap}
+.lead-links a{background:#edf4ed;min-height:42px;border-radius:12px;padding:8px 11px;text-decoration:none;font-weight:650}
+.budget-total{padding:12px 16px;background:#e8f2e5;border-radius:13px;justify-content:space-between;flex-wrap:wrap}
+.budget-total output{font-size:28px;font-weight:800}
+.job-line{display:grid;grid-template-columns:minmax(0,1fr) 68px minmax(65px,auto);gap:8px;align-items:center;font-size:15px}
+.job-line small{display:block;font-size:12px}
+.job-line input{min-width:0;border:1px solid #b5cbbd;min-height:42px;padding:6px 9px;border-radius:10px;font-size:16px}
+.job-line strong{text-align:right}
+.drill-option{font-size:15px;min-height:44px;font-weight:650;cursor:pointer}
+.drill-option input{width:20px;height:20px;flex:none;accent-color:#225f41}
+.plan-extra{margin:12px 0 18px;max-width:650px}
+.plan-extra summary{padding:12px 17px;background:#e6f0e3;border-radius:13px;font-weight:700;cursor:pointer}
+.plan-extra[open] summary{margin-bottom:8px}

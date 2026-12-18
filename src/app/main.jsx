@@ -106,6 +106,7 @@ function Onboarding({ onComplete, locale, onLocaleChange }) {
           {textBusy ? '…' : translate(locale, 'consentAgree')}</button></div>
       </form>}
       {message && <p className="error-note" role="alert">{message}</p>}
+      <a className="sample-entry" href={'/?plot=east&lang=' + locale}><Map size={17} />{en ? 'See a sample field plan' : 'নমুনা জমির পরিকল্পনা দেখুন'}<ChevronRight size={16} /></a>
       <small>{en ? 'Test data only. You can erase it anytime.' : 'শুধু নমুনা তথ্য দিন। যেকোনো সময় মুছতে পারবেন।'}</small>
     </section>
   </main>;
@@ -651,4 +652,8 @@ function App() {
   </FarmContext.Provider>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+const sample = new URLSearchParams(location.search).get('plot') === 'east';
+const FieldPlan = React.lazy(() => import('./pages/FieldPlan.jsx'));
+createRoot(document.getElementById('root')).render(sample
+  ? <React.Suspense fallback={<p role="status">ফসল সাথী · Foshole Sathi</p>}><FieldPlan /></React.Suspense>
+  : <App />);

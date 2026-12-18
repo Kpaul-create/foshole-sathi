@@ -58,6 +58,17 @@ async def growing_info(field, point, soil, weather):
                           field, soil, weather)
 
 
+def crop_planning(question):
+    """A crop choice needs several records. Keep single-fact shortcuts separate."""
+    return bool(re.search(
+        r"\b(?:what|which)\s+(?:(?:next|other|new|winter|summer|vegetable)\s+)?crop(?:s)?\b"
+        r".{0,65}\b(?:next|grow|plant|sow|recommend|suitable|trial|choose|best|should|could)\b|"
+        r"\b(?:what|which)\b.{0,40}\b(?:grow|plant|sow|trial)\b|"
+        r"\b(?:next crop|crop (?:plan|choice|recommendation)|recommend (?:a )?crop)\b|"
+        r"(?:কী|কি|কোন|পরের|পরবর্তী).{0,22}(?:ফসল|চাষ কর|লাগাব|বুনব)",
+        question, re.I))
+
+
 async def enriched_context(store, uid, question, context):
     field = context.get("active_plot")
     if not field:
@@ -65,6 +76,7 @@ async def enriched_context(store, uid, question, context):
     slot = field["slot"]
     point = store.geometry(uid).get(slot)
     context.update(summary(store, uid, field))
+    context["crop_planning"] = crop_planning(question)
     context["inventory"] = [i["statement"] for i in store.inventory(uid)[:12]]
     context["open_tasks"] = [t["title"] for t in store.tasks(uid) if t["slot"] in (slot, None)][:8]
     weather = await conditions(point)
@@ -72,7 +84,7 @@ async def enriched_context(store, uid, question, context):
         context["weather_estimates"] = {k: weather.get(k) for k in (
             "source", "time", "temperature", "humidity", "precipitation", "soilMoisture",
             "soilTemperature", "wind", "days")}
-    if re.search(r"soil|grow|cultivat|plant|fruit|vegetable|crop|harvest|yield|মাটি|মাটির|চাষ|ফল|সবজি|ফসল", question, re.I):
+    if context["crop_planning"] or re.search(r"soil|grow|cultivat|plant|fruit|vegetable|crop|harvest|yield|মাটি|মাটির|চাষ|ফল|সবজি|ফসল", question, re.I):
         try:
             async with asyncio.timeout(12):
                 info = await growing_info(field, point, context.get("soil"), weather)
@@ -82,7 +94,7 @@ async def enriched_context(store, uid, question, context):
                     "source", "reported", "estimate", "measured", "step", "ph")}
         except (Problem, TimeoutError) as exc:
             log.warning("Plot guidance unavailable (%s)", type(exc).__name__)
-    if point and re.search(r"market|stock|demand|mandi|sell|buyer|হাট|মজুত|মজুদ|বাজার|বিক্রি|চাহিদা", question, re.I):
+    if point and (context["crop_planning"] or re.search(r"market|stock|demand|mandi|sell|buyer|হাট|মজুত|মজুদ|বাজার|বিক্রি|চাহিদা", question, re.I)):
         from .markets import nearby
         try:
             async with asyncio.timeout(8):
@@ -98,6 +110,8 @@ def local_answer(question, language, context):
     """Answer numeric lookups from the selected plot, even with Gemini turned off."""
     field = context.get("active_plot")
     if not field:
+        return None
+    if context.get("crop_planning"):
         return None
     name = field["name"]
     bn = language == "bn"

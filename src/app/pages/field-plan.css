@@ -1,0 +1,37 @@
+.east{min-height:100svh;background:#f3f6ee;color:#193f32;line-height:1.5}
+.east>header,.east-nav,.east-nav a,.east-copy>span,.east-copy button,.east-plot>a{display:flex;align-items:center;gap:9px}
+.east>header{background:#154837;color:white;justify-content:space-between;padding:14px max(18px,calc((100% - 1080px)/2))}
+.east .language-switch button{min-height:37px;padding:5px 12px}
+.east-body{width:min(1080px,calc(100% - 32px));margin:auto;padding-bottom:32px}
+.east-nav{justify-content:space-between;padding:19px 0;font-size:14px;color:#486454}
+.east-nav a,.east-plot>a{text-decoration:none;font-weight:700}
+.east-hero,.east-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.east-hero{border-radius:22px;background:#1c523e;overflow:hidden;gap:0;margin-bottom:16px}
+.east-copy{color:white;padding:clamp(20px,3vw,36px)}
+.east-copy>span{font-weight:650;color:#dbefb3;font-size:15px}
+.east-copy h1{font-size:clamp(29px,3.4vw,43px);letter-spacing:-.035em;text-wrap:balance;line-height:1.14;margin:18px 0 12px}
+.east-copy:lang(bn) h1{letter-spacing:0;line-height:1.35}
+.east-copy p{color:#ecf6e6;margin:10px 0 18px;line-height:1.6}
+.east-copy button{background:#e1f3ab;color:#173e2c;border:0;min-height:46px;font-weight:750;border-radius:24px;padding:10px 19px;cursor:pointer}
+.east-copy details{font-size:14px;color:#dfefdc;margin-top:14px}
+.east-copy a{color:white}
+.east-copy summary{cursor:pointer}
+.east-plot{display:flex;flex-direction:column;background:#123929}
+.east-map{flex:1;min-height:260px;isolation:isolate;background:#536449}
+.east-plot>a{font-size:13px;color:white;justify-content:center;min-height:44px;padding:8px;text-align:center;flex-wrap:wrap}
+.east-grid{align-items:start}
+.east-grid>.plan-box:not(.budget){align-self:stretch}
+.east-stack{display:grid;gap:16px;min-width:0}
+.east-mix{display:flex;overflow:hidden;border-radius:10px;height:12px;background:#dcb57a}
+.east-mix span:first-child{background:#925337}
+.east-mix span:nth-child(2){background:#aa9667}
+.east footer{font-size:14px;color:#4f695b;margin-top:24px}
+@media(max-width:760px){
+.east-hero,.east-grid{grid-template-columns:1fr}
+.east-nav{font-size:12px}
+.east>header .brand span:last-child{display:inline;font-size:15px}
+.east>header .brand-mark{display:none}
+.east-map{min-height:235px}
+.east-plot>a{font-size:12px}
+.east .language-switch button{padding:4px 8px}
+}

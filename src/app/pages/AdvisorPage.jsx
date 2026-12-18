@@ -89,8 +89,8 @@ export default function AdvisorPage() {
           <p>{t(locale, 'advisorSub')}</p>
           <div className="chat-suggestions">
             {(locale === 'bn'
-              ? ['আমার জমির মাটি কেমন?', 'কত জ্বালানি লাগবে?', 'কাছের বাজার কোথায়?', 'সবজি চাষ কীভাবে করব?']
-              : ['What is my soil like?', 'How much fuel will I need?', 'Which markets are nearby?', 'How can I grow vegetables?'])
+              ? ['আমার জমির মাটি কেমন?', 'কত জ্বালানি লাগবে?', 'কাছের বাজার কোথায়?', 'সবজি চাষ কীভাবে করব?', 'মাটি, আবহাওয়া আর বাজারের চাহিদা দেখে পরের ফসল কী চাষ করব?']
+              : ['What is my soil like?', 'How much fuel will I need?', 'Which markets are nearby?', 'How can I grow vegetables?', 'What should I grow next given my soil, weather and buyer demand?'])
               .map((suggestion) => <button type="button" key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
           </div>
         </div>}

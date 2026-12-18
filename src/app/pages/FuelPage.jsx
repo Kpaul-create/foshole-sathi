@@ -3,6 +3,7 @@ import { ArrowLeftRight, Calculator, CheckCircle2, Fuel, Map, Mic, Save, Sprout,
 import { useFarm } from '../context.js';
 import { api, useVoice } from '../lib.js';
 import { t } from '../i18n.js';
+import { TractorBudget } from '../Planning.jsx';
 import { Empty, PageHeader } from '../ui.jsx';
 import '../fuel.css';
 
@@ -253,6 +254,8 @@ export default function FuelPage() {
       subtitle={bn ? 'জমির মাপ অনুযায়ী খরচ ও গাড়ির তুলনা' : 'Estimate fieldwork fuel and compare vehicles'}
       actions={<button type="button" className="secondary-button" onClick={() => speak(instructions, locale)}>
         <Volume2 size={18} />{bn ? 'নিয়ম শুনুন' : 'Hear instructions'}</button>} />
+    {area > 0 && <details className="plan-extra"><summary>{bn ? 'জমি চাষ ও বীজ বোনার নমুনা হিসাব' : 'Estimate ploughing and seeding'}</summary>
+      <TractorBudget key={field.slot} area={area} bn={bn} /></details>}
     {!field ? <Empty icon={Sprout}><button type="button" className="primary-button"
       onClick={() => setPage('fields')}>{t(locale, 'addPlot')}</button></Empty>
       : <PlotPlanner key={`${field.slot}-${area || ''}`} {...{ field, fields, setSlot, area, bn }} />}

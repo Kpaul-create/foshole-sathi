@@ -6,6 +6,12 @@ Studio1 Buildathon 2026 · PS-04 · Team Android (solo) · [@kpaul-create](https
 
 ![Foshole Sathi dashboard](docs/dashboard.png)
 
+## East field walkthrough
+
+[See the bilingual sample report](https://fsathi.pages.dev/?plot=east&lang=en). This public example uses a traced 0.1274 ha field, a synthetic dhan profile, a dated Open-Meteo reading, a SoilGrids prediction and a Gemini answer from a temporary Geniffy account. The temporary account was erased. The report is a snapshot. The farmer's live Advisory page uses the selected plot and its own dated buyer reports. Use the new crop question with Gemini enabled to combine them.
+
+The Fuel planner has a separate preview for ploughing and optional mechanical seeding on mapped fields. The defaults are [historical UK benchmarks in Teagasc Table 1](https://teagasc.ie/wp-content/uploads/media/website/publications/2008/National-Tillage-Conference-2008.pdf#page=34). Replace them with measured litres per hectare. Neither defaults nor previews enter memory. Markets lists public South 24 Parganas trade contacts. Phone numbers may change. Published prices and directory entries do not establish buyer demand.
+
 ## Try the save and return demo
 
 Use invented details only. Choose বাংলা or English. Tap Listen, then say yes with the microphone or type it. Short Bengali recordings can be hard to recognize. If speech fails, tap the checkmark to agree explicitly or try again. Add a plot such as “the field by the pond”, with “dhan” and “aman”. You can add up to eight separate plots in Fields.

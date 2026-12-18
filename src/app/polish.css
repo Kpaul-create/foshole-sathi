@@ -70,6 +70,9 @@ button:disabled { opacity: .55; cursor: wait; }
 .welcome .mic-control.is-recording, .farm-mic.listening { background: #af4631; animation: record 1.5s ease-in-out infinite alternate; }
 @keyframes record { to { box-shadow:0 0 0 18px #c75e3926,0 0 0 30px #ca5c2120; } }
 .welcome .mic-caption, .farm-prompt { color:#113f32; font-weight: 750; font-size: 19px; }
+.sample-entry { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:42px; padding:8px 16px; border-radius:22px; margin:12px 0; text-decoration:none; background:#edf5e9; color:#154933; font-weight:700; font-size:14px; }
+.welcome .sample-entry { background:#fffef1f5; margin-bottom:0; }
+.sample-entry:hover { text-decoration:underline; }
 .welcome-tools { display: flex; gap: 10px; }
 .welcome .consent-retry { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; max-width:100%; margin-top:12px; padding:10px 20px; background:#174334; color:#fff; font-weight:700; border:1px solid #ffffff80; border-radius:28px; cursor:pointer; }
 .welcome .consent-retry:disabled { opacity:.7; cursor:wait; }

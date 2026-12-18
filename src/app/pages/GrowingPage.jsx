@@ -79,6 +79,7 @@ export default function GrowingPage() {
         <button className="icon-button" aria-label={t('retry')} type="button" disabled={loading || switching}
           onClick={() => setRefresh((count) => count + 1)}><RefreshCw size={18} /></button>
       </>} />
+    <a className="sample-entry" href={'/?plot=east&lang=' + locale}><MapPin size={16}/>{say('See a sample field plan', 'নমুনা জমির পরিকল্পনা দেখুন')}<ArrowUpRight size={16}/></a>
     {!field && <div className="info-panel"><Sprout size={28} /><p>{t('setupSub')}</p>
       <button className="secondary-button" type="button" onClick={() => setPage('fields')}>{t('addPlot')}</button>
     </div>}
