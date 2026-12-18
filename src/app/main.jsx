@@ -1,0 +1,654 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  Check, Keyboard, Pause, AudioLines, BookOpen, Boxes, Camera, ChevronRight, ClipboardList, CloudLightning,
+  Layers, Map, Menu, MessageSquareText, Send, Settings, Sprout, Trash2, Volume2, X, Store, Tractor, Leaf,
+} from 'lucide-react';
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/noto-sans-bengali';
+import './style.css';
+import './polish.css';
+
+import { FarmContext } from './context.js';
+import { t as translate } from './i18n.js';
+import { api, isQuestion, isSmallTalk, useVoice } from './lib.js';
+import { Brand, IconButton, LanguageSwitch, MicControl, SpotlightCard } from './ui.jsx';
+import FarmPage from './pages/FarmPage.jsx';
+import FieldsPage, { ProfileForm } from './pages/FieldsPage.jsx';
+const MapPage = React.lazy(() => import('./pages/MapPage.jsx'));
+import SoilPage from './pages/SoilPage.jsx';
+import FuelPage from './pages/FuelPage.jsx';
+import MarketsPage from './pages/MarketsPage.jsx';
+import GrowingPage from './pages/GrowingPage.jsx';
+import ScansPage from './pages/ScansPage.jsx';
+import WeatherPage from './pages/WeatherPage.jsx';
+import AdvisorPage from './pages/AdvisorPage.jsx';
+import { InfoPage, InventoryPage, ReportsPage, TasksPage } from './pages/WorkspacePages.jsx';
+
+const NAV = [
+  { label: 'Main', items: [['farm', Sprout], ['fields', Layers], ['map', Map], ['stores', Boxes]] },
+  { label: 'Agronomy', items: [['weather', CloudLightning], ['soil', Layers], ['growing', Leaf], ['scans', Camera], ['advisory', MessageSquareText]] },
+  { label: 'Management', items: [['fuel', Tractor], ['markets', Store], ['tasks', ClipboardList], ['reports', BookOpen]] },
+];
+
+function Onboarding({ onComplete, locale, onLocaleChange }) {
+  const [message, setMessage] = useState('');
+  const [consentText, setConsentText] = useState('');
+  const [textBusy, setTextBusy] = useState(false);
+  const en = locale === 'en';
+  async function complete(consentToken) {
+    setMessage('');
+    await api('/api/onboard', { method: 'POST', body: JSON.stringify({ consentToken }) });
+    await api('/api/farm', { method: 'PATCH', body: JSON.stringify({ language: locale }) });
+    await onComplete();
+  }
+  const voice = useVoice(async (_, consentToken) => complete(consentToken), 'consent', locale);
+  async function submitText(event, answer = consentText) {
+    event.preventDefault();
+    if (!answer.trim() || textBusy || voice.busy || voice.recording) return;
+    stop();
+    setTextBusy(true); setMessage('');
+    try {
+      const { consentToken } = await api('/api/consent', {
+        method: 'POST', body: JSON.stringify({ answer, language: locale }),
+      });
+      await complete(consentToken);
+    } catch (caught) {
+      setMessage(caught.message === 'consent'
+        ? (en ? 'Type “yes” to give consent' : 'সম্মতি দিতে “হ্যাঁ” লিখুন')
+        : translate(locale,'sendError'));
+    } finally { setTextBusy(false); }
+  }
+  const intro = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const stop = () => { if (intro.current) intro.current.pause(); setPlaying(false); };
+  const listen = async () => {
+    if (playing) return stop();
+    try {
+      await intro.current.play();
+      setPlaying(true);
+    } catch { setMessage(translate(locale, 'sendError')); }
+  };
+  useEffect(() => () => { intro.current?.pause(); }, []);
+  return <main className="welcome">
+    <header><Brand locale={locale} /><LanguageSwitch locale={locale}
+      onChange={language => { stop(); setMessage(''); onLocaleChange(language); }} /></header>
+    <section className="welcome-center">
+      <h1>{en ? 'Talk to your farm companion' : 'বলুন, শুনছি'}</h1>
+      <p>{en ? 'May I remember your plot and crop details in Geniffy?' : 'আপনার জমি ও ফসলের কথা জেনিফিতে মনে রাখব?'}</p>
+      <audio ref={intro} preload="none" src={'/voice/intro-' + locale + '.mp3'} onEnded={stop} />
+      <MicControl voice={voice} onPress={() => {
+        stop(); setMessage('');
+        if (!textBusy) voice.recording ? voice.stop() : voice.start();
+      }} label={en ? 'Tap and say “yes” to agree' : 'রাজি থাকলে চাপ দিয়ে “হ্যাঁ” বলুন'} locale={locale} />
+      <div className="welcome-tools">
+        <button type="button" onClick={listen} disabled={voice.recording}>
+          {playing ? <Pause size={19}/> : <Volume2 size={19}/>}
+          {playing ? (en ? 'Pause' : 'থামুন') : (en ? 'Listen' : 'শুনুন')}
+        </button>
+        <button type="button" onClick={() => setTyping(!typing)} aria-expanded={typing}>
+          <Keyboard size={19}/>{en ? 'Type' : 'লিখুন'}
+        </button>
+      </div>
+      {voice.error && !typing && <button className="consent-retry" type="button"
+        disabled={textBusy || voice.busy || voice.recording}
+        onClick={event => submitText(event, en ? 'yes' : 'হ্যাঁ')}>
+        <Check size={21} aria-hidden="true"/>
+        {textBusy ? '…' : (en ? 'Yes, remember my test data' : 'হ্যাঁ, নমুনা তথ্য মনে রাখুন')}
+      </button>}
+      {typing && <form className="typed-consent" onSubmit={submitText}>
+        <div><input autoFocus id="typed-consent" type="text" maxLength={40} value={consentText}
+          aria-label={en ? 'Type yes' : 'হ্যাঁ লিখুন'} placeholder={en ? 'Type yes' : 'হ্যাঁ লিখুন'}
+          disabled={textBusy || voice.busy || voice.recording} onChange={e => setConsentText(e.target.value)} />
+        <button className="typed-consent-submit" type="submit"
+          disabled={!consentText.trim() || textBusy || voice.busy || voice.recording}>
+          {textBusy ? '…' : translate(locale, 'consentAgree')}</button></div>
+      </form>}
+      {message && <p className="error-note" role="alert">{message}</p>}
+      <small>{en ? 'Test data only. You can erase it anytime.' : 'শুধু নমুনা তথ্য দিন। যেকোনো সময় মুছতে পারবেন।'}</small>
+    </section>
+  </main>;
+}
+
+function MemoryPanel({ data, onClose, locale, speak }) {
+  const [forgetError, setForgetError] = useState('');
+  const [armed, setArmed] = useState(false);
+  const context = data?.context;
+  const events = [...(data?.events || [])].reverse().slice(0, 6);
+  const narration = context || (data?.field ? `${data.field.name}. ${data.field.crop}. ${data.field.stage}.`
+    : locale === 'bn' ? 'এখনও কিছু মনে রাখা হয়নি।' : 'Nothing has been remembered yet.');
+  return <div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="memory-title">
+      <header className="sheet-head"><div><p className="eyebrow">{translate(locale,'memory')}</p><h2 id="memory-title">{translate(locale,'landMemory')}</h2></div>
+        <IconButton icon={X} label={translate(locale,'close')} onClick={onClose} /></header>
+      <button className="listen-memory" disabled={!data} type="button" onClick={() => speak(narration, locale)}><Volume2 size={19} />{translate(locale,'hear')}</button>
+      {data?.error && <p className="form-error" role="alert">{data.error}</p>}
+      <div className="memory-context"><BookOpen size={20} /><p>{context || (locale === 'bn'
+        ? 'আপনার বলা জমির কথা এখানে দেখা যাবে।' : 'The things you say about your farm will appear here.')}</p></div>
+      {!data && <p role="status">{translate(locale,'loading')}</p>}
+      <div className="memory-events">{events.map((event, index) => <div className="memory-event" key={`${event.date}-${index}`}>
+        <span className="event-icon"><Sprout size={18} /></span>
+        <div><strong>{event.plot}</strong><p>{event.words}</p><small>{event.date}</small></div>
+      </div>)}</div>
+      {forgetError && <p className="form-error" role="alert">{forgetError}</p>}
+      {armed && <div className="forget-confirm" role="alert">
+        <p>{translate(locale,'forgetConfirm')}</p>
+        <button type="button" onClick={async () => {
+          try {
+            await api('/api/forget', { method: 'POST' });
+            window.location.reload();
+          } catch {
+            setForgetError(translate(locale,'sendError')); setArmed(false);
+          }
+        }}>{translate(locale,'yesDelete')}</button>
+        <button type="button" onClick={() => setArmed(false)}>{translate(locale,'cancel')}</button>
+      </div>}
+      <button className="forget-button" type="button" onClick={() => setArmed(true)}><Trash2 size={18} />{translate(locale,'forgetMe')}</button>
+    </section>
+  </div>;
+}
+
+function LogPanel({ calls, onClose, locale }) {
+  return <div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="log-title">
+      <header className="sheet-head"><div><p className="eyebrow">Geniffy · live</p><h2 id="log-title">{translate(locale,'memoryActivity')}</h2></div>
+        <IconButton icon={X} label={translate(locale,'close')} onClick={onClose} /></header>
+      <SpotlightCard className="call-spotlight">
+        <div className="call-list" aria-live="polite">
+          {!calls.length && <p className="empty-note">{locale === 'bn' ? 'কথা বললে স্মৃতির কাজ এখানে দেখা যাবে।' : 'Memory calls will appear here.'}</p>}
+          {[...calls].reverse().map((item) => <div className="call-row" key={item.id}>
+            <AudioLines size={18} aria-hidden="true" />
+            <div className="call-description"><strong>{item.name}</strong><span>{item.status === 'ok'
+              ? (locale === 'bn' ? 'সম্পন্ন' : 'Done') : item.status === 'pending'
+                ? (locale === 'bn' ? 'চলছে' : 'Working') : (locale === 'bn' ? 'সমস্যা' : 'Error')}</span></div>
+            <small>{item.rid || item.http || ''}</small>
+          </div>)}
+        </div>
+      </SpotlightCard>
+    </section>
+  </div>;
+}
+
+function TelegramPanel({ onClose, speak, locale }) {
+  const [link, setLink] = useState(null);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api('/api/telegram/link', { method: 'POST' })
+      .then((result) => { if (active) setLink(result); })
+      .catch(() => { if (active) setError(locale === 'bn'
+        ? 'Telegram চালু করতে সার্ভারে Bot token যোগ করতে হবে।' : 'Add a Telegram bot token on the server to enable this.'); });
+    return () => { active = false; };
+  }, [locale]);
+  const spoken = link ? (locale === 'bn'
+    ? `Telegram-এ ${link.bot.split('/').pop()} খুঁজুন। বারো অঙ্কের কোডটি পাঠান।`
+    : `Find ${link.bot.split('/').pop()} on Telegram and send the twelve-digit code.`) : '';
+  return <div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="telegram-title">
+      <header className="sheet-head"><div><p className="eyebrow">{locale === 'bn' ? 'কথার আরেকটি পথ' : 'Another way to talk'}</p><h2 id="telegram-title">Telegram</h2></div>
+        <IconButton icon={X} label={translate(locale,'close')} onClick={onClose} /></header>
+      {error ? <p className="form-error" role="alert">{error}</p> : link ? <>
+        <p className="sheet-help">{locale === 'bn' ? 'এই কোডটি শুধু আপনার Telegram account যুক্ত করবে।' : 'This one-time code only pairs your Telegram account.'}</p>
+        <a className="telegram-bot-link" href={link.bot} target="_blank" rel="noreferrer"><Send size={18} />{locale === 'bn' ? 'Bot খুলুন' : 'Open bot'}</a>
+        <div className="pair-code" aria-label={translate(locale,'connectTelegram')}>{link.code}</div>
+        <button className="listen-memory" type="button" onClick={() => speak(spoken, locale)}><Volume2 size={19} />{translate(locale,'hear')}</button>
+        <button className="copy-code" type="button" onClick={async () => {
+          try { await navigator.clipboard.writeText(link.code); setCopied(true); }
+          catch { setError(locale === 'bn' ? 'কোড কপি হয়নি' : 'Could not copy the code'); }
+        }}><ChevronRight size={18} />{copied ? (locale === 'bn' ? 'কপি হয়েছে' : 'Copied') : (locale === 'bn' ? 'কোড কপি করুন' : 'Copy code')}</button>
+      </> : <p className="empty-note">{locale === 'bn' ? 'কোড তৈরি হচ্ছে…' : 'Creating code…'}</p>}
+    </section>
+  </div>;
+}
+
+function FarmDetailsPanel({ profile, locale, onSave, onClose }) {
+  const [form, setForm] = useState({
+    areaValue: profile?.area_value ?? '', areaUnit: profile?.area_unit || 'acre',
+    areaWords: profile?.area_words || '', language: locale,
+    geminiAllowed: Boolean(profile?.gemini_allowed),
+  });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true); setError('');
+    try {
+      await onSave({ ...form, areaValue: form.areaValue === '' ? null : Number(form.areaValue), language: locale });
+      onClose();
+    } catch (caught) { setError(caught.message || translate(locale,'sendError')); }
+    finally { setBusy(false); }
+  }
+  return <div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="farm-details-title">
+      <header className="sheet-head"><div><p className="eyebrow">{translate(locale,'farm')}</p><h2 id="farm-details-title">{translate(locale,'farmDetails')}</h2></div>
+        <IconButton icon={X} label={translate(locale,'close')} onClick={onClose} /></header>
+      <form className="workspace-form" onSubmit={submit}>
+        <label>{translate(locale,'area')}<div className="inline-fields">
+          <input type="number" min="0.01" max="100000" step="any" value={form.areaValue}
+            onChange={(event) => setForm({ ...form, areaValue: event.target.value })} />
+          <select value={form.areaUnit} onChange={(event) => setForm({ ...form, areaUnit: event.target.value })}>
+            <option value="acre">acre</option><option value="bigha">bigha</option><option value="hectare">hectare</option>
+          </select>
+        </div></label>
+        <label>{translate(locale,'areaWords')}<input maxLength={120} value={form.areaWords}
+          onChange={(event) => setForm({ ...form, areaWords: event.target.value })} /></label>
+        <label className="consent-check"><input type="checkbox" checked={form.geminiAllowed}
+          onChange={(event) => setForm({ ...form, geminiAllowed: event.target.checked })} />
+          <span>{translate(locale,'gemini')}<small>{translate(locale,'consentNote')}</small></span></label>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="workspace-actions">
+          <button type="button" className="secondary-button" onClick={onClose}>{translate(locale,'cancel')}</button>
+          <button className="primary-button" type="submit" disabled={busy}>{translate(locale,'save')}</button>
+        </div>
+      </form>
+    </section>
+  </div>;
+}
+
+function App() {
+  const [state, setState] = useState(null);
+  const [locale, setLocale] = useState(() => localStorage.getItem('sathi-language') || 'bn');
+  const [page, setPage] = useState('farm');
+  const [sidebar, setSidebar] = useState(false);
+  const [farmProfile, setFarmProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [modal, setModal] = useState('');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [newProfile, setNewProfile] = useState(false);
+  const [memory, setMemory] = useState(null);
+  const [callLog, setCallLog] = useState([]);
+  const [damageSlot, setDamageSlot] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [geo, setGeo] = useState({});
+  const [soilCards, setSoilCards] = useState({});
+  const [scans, setScans] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [chat, setChat] = useState([]);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [speechBusy, setSpeechBusy] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(() => localStorage.getItem('sathi-autospeak') !== 'off');
+  const audioRef = useRef(null);
+  const stateRef = useRef(null);
+  const chatBusyRef = useRef(false);
+  const turnError = useRef('');
+  const greeted = useRef(false);
+  const autoSpeakRef = useRef(autoSpeak);
+  autoSpeakRef.current = autoSpeak;
+  stateRef.current = state;
+  const t = (key) => translate(locale, key);
+
+  const refresh = useCallback(async () => {
+    try {
+      const response = await api('/api/session');
+      if (response.language) setLocale(response.language);
+      setLoadError('');
+      setState(response.signedIn ? response : { signedIn: false });
+    } catch (error) {
+      if (stateRef.current?.signedIn) setNotice(translate(document.documentElement.lang, 'connectionError'));
+      else setLoadError(error.message || 'connection');
+    }
+    finally { setLoading(false); }
+  }, []);
+
+  const refreshGeo = useCallback(async () => {
+    try { setGeo((await api('/api/geo')).fields || {}); } catch { setNotice(translate(document.documentElement.lang, 'sendError')); }
+  }, []);
+  const refreshSoil = useCallback(async () => {
+    try { setSoilCards((await api('/api/soil')).cards || {}); } catch { setNotice(translate(document.documentElement.lang, 'sendError')); }
+  }, []);
+  const refreshScans = useCallback(async () => {
+    try { setScans((await api('/api/scans')).scans || []); } catch { setNotice(translate(document.documentElement.lang, 'sendError')); }
+  }, []);
+  const refreshTasks = useCallback(async () => {
+    try { setTasks((await api('/api/tasks')).tasks || []); } catch { setNotice(translate(document.documentElement.lang, 'sendError')); }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!loadError) return;
+    let alive = true, timer;
+    const recover = async () => {
+      if (!document.hidden) await refresh();
+      if (alive) timer = setTimeout(recover, 12000);
+    };
+    timer = setTimeout(recover, 7000);
+    window.addEventListener('online', refresh);
+    return () => { alive = false; clearTimeout(timer); window.removeEventListener('online', refresh); };
+  }, [loadError, refresh]);
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+  useEffect(() => {
+    if (!state?.signedIn) return;
+    Promise.all([refreshGeo(), refreshSoil(), refreshScans(), refreshTasks()]);
+  }, [state?.signedIn, refreshGeo, refreshSoil, refreshScans, refreshTasks]);
+  useEffect(() => {
+    if (state?.signedIn && state.reply && !greeted.current) {
+      greeted.current = true;
+      setChat([{ role: 'agent', text: state.reply }]);
+      if (autoSpeakRef.current && ['due', 'warning', 'hit'].includes(state.step)) speak(state.reply, state.language || locale);
+    }
+  }, [state?.signedIn, state?.reply, state?.language, state?.version]);
+  useEffect(() => {
+    if (!state?.signedIn) return undefined;
+    let active = true;
+    api('/api/farm').then((profile) => {
+      if (!active) return;
+      setFarmProfile(profile);
+      setLocale(profile.language || 'bn');
+    }).catch(() => { if (active) setNotice(t('sendError')); });
+    return () => { active = false; };
+  }, [state?.signedIn]);
+  useEffect(() => {
+    if (!state?.signedIn || modal !== 'log') return undefined;
+    let active = true;
+    let timer;
+    const controller = new AbortController();
+    setCallLog([]);
+    const poll = async () => {
+      try {
+        const { calls } = await api('/api/memory-log', { signal: controller.signal, cache: 'no-store' });
+        if (active) setCallLog(calls.slice(-60));
+      } catch { /* the next poll retries */ }
+      finally {
+        if (active) timer = window.setTimeout(poll, 1200);
+      }
+    };
+    void poll();
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [state?.signedIn, modal]);
+
+  const playSerial = useRef(0);
+  const stopSpeaking = useCallback(() => {
+    playSerial.current += 1;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      URL.revokeObjectURL(audioRef.current.src);
+      audioRef.current = null;
+    }
+    window.speechSynthesis?.cancel();
+    setSpeechBusy(false);
+  }, []);
+  const speak = useCallback(async (text, language = locale) => {
+    if (!text) return;
+    stopSpeaking();
+    const ticket = playSerial.current;
+    setSpeechBusy(true);
+    try {
+      const audio = await api('/api/speak', { method: 'POST', body: JSON.stringify({ text: text.slice(0,1600), language }) });
+      if (ticket !== playSerial.current) return;
+      const url = URL.createObjectURL(audio);
+      const player = new Audio(url);
+      audioRef.current = player;
+      player.onended = () => { URL.revokeObjectURL(url); audioRef.current = null; };
+      await player.play();
+    } catch {
+      if (ticket !== playSerial.current) return;
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = language === 'bn' ? 'bn-IN' : 'en-IN';
+        utterance.onerror = () => {
+          if (ticket === playSerial.current) setNotice(language === 'en' ? 'Tap Play to hear this reply.' : 'শুনতে প্লে চাপুন।');
+        };
+        window.speechSynthesis.speak(utterance);
+      } else setNotice(translate(language, 'sendError'));
+    } finally { if (ticket === playSerial.current) setSpeechBusy(false); }
+  }, [locale, stopSpeaking]);
+
+  useEffect(() => {
+    if (!state?.signedIn) return;
+    const check = async () => {
+      if (document.hidden || chatBusyRef.current || profileOpen) return;
+      try {
+        const now = await api('/api/changes');
+        const last = stateRef.current;
+        if (now.version !== last.version || now.day !== last.day || now.language !== last.language) {
+          greeted.current = false;
+          await refresh();
+        }
+      } catch (error) {
+        if (error.message === 'signed_out') window.location.reload();
+        else setNotice(translate(locale,'connectionError'));
+      }
+    };
+    const interval = window.setInterval(check, 120000);
+    window.addEventListener('focus', check);
+    return () => { window.clearInterval(interval); window.removeEventListener('focus', check); };
+  }, [state?.signedIn, profileOpen, refresh, locale]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 5500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  async function changeLocale(next) {
+    if (next === locale) return;
+    stopSpeaking();
+    try {
+      if (state?.signedIn) {
+        setFarmProfile(await api('/api/farm', { method: 'PATCH', body: JSON.stringify({language: next}) }));
+        greeted.current = false;
+        await refresh();
+      }
+      setLocale(next);
+      localStorage.setItem('sathi-language', next);
+    } catch { setNotice(t('sendError')); }
+  }
+  async function saveFarmDetails(profile) {
+    const saved = await api('/api/farm', { method: 'PUT', body: JSON.stringify(profile) });
+    setFarmProfile(saved);
+  }
+  const runTurn = useCallback(async (op, extra = {}, options = {}) => {
+    setNotice('');
+    turnError.current = '';
+    try {
+      const next = await api('/api/turn', { method: 'POST', body: JSON.stringify({
+        op, version: stateRef.current?.version, language: locale, ...extra,
+      }) });
+      stateRef.current = { signedIn: true, ...next };
+      setState(stateRef.current);
+      if (options.speakReply !== false && autoSpeakRef.current) speak(next.reply, locale);
+      return next;
+    } catch (error) {
+      const messages = locale === 'bn' ? {
+        pending: 'আগের কাজের ফল আগে বলুন', confirm: 'কাজটি করে থাকলে নিজের কথায় বলুন',
+        stale: 'নতুন তথ্য এসেছে—আবার চেষ্টা করুন', words: 'কথাটা আবার বলুন',
+        warning: 'আগে ঝড় কেটে গেছে কি না বলুন',
+      } : {
+        pending: 'Tell me what happened after the last step first.',
+        confirm: 'Tell me when you have completed the step.',
+        stale: 'New information arrived. Please try again.',
+        words: 'Please say that again.', warning: 'Confirm the storm has passed first.',
+      };
+      turnError.current = messages[error.message] || t('sendError');
+      setNotice(turnError.current);
+      if (error.message === 'stale') await refresh();
+      return false;
+    }
+  }, [refresh, speak, locale]);
+
+  const appendChat = useCallback((message) => setChat((old) => [...old, message]), []);
+
+  const sendAction = useCallback(async (op, extra = {}) => {
+    if (chatBusyRef.current) return false;
+    chatBusyRef.current = true;
+    setChatBusy(true);
+    try {
+      const next = await runTurn(op, extra);
+      appendChat(next
+        ? { role: 'agent', text: next.reply }
+        : { role: 'agent', text: turnError.current || t('sendError'), failed: true });
+      return Boolean(next);
+    } finally {
+      chatBusyRef.current = false;
+      setChatBusy(false);
+    }
+  }, [runTurn, appendChat, t]);
+
+  const sendChat = useCallback(async (raw) => {
+    const text = String(raw || '');
+    if (!text.trim()) return;
+    if (!text || chatBusyRef.current) return;
+    appendChat({ role: 'farmer', text });
+    const current = stateRef.current;
+    if (current.step === 'hit') {
+      const slot = current.remainingDamageSlots.includes(damageSlot) ? damageSlot : current.remainingDamageSlots[0];
+      return sendAction('damage', { words: text, slot });
+    }
+    const lookup = /^(?:fuel|weather|soil|market|markets|diesel|demand|জ্বালানি|বাজার|আবহাওয়া|মাটি)[?।!\s]*$/iu.test(text);
+    if (!lookup && !isQuestion(text) && !isSmallTalk(text)) {
+      if (!current.fields.length) {
+        setNewProfile(true);
+        setProfileOpen(true);
+        return;
+      }
+      if (current.step === 'spots') return sendAction('done', {words: text, confirmed:true});
+      return sendAction(current.step === 'due' ? 'outcome' : 'report', { words: text });
+    }
+    chatBusyRef.current = true;
+    setChatBusy(true);
+    setNotice('');
+    try {
+      const answer = await api('/api/agent', { method: 'POST', body: JSON.stringify({ question: text, language: locale }) });
+      appendChat({
+        role: 'agent', text: answer.reply, action: answer.action, when: answer.when,
+        evidence: answer.evidence, offline: answer.offline,
+      });
+      await refreshTasks();
+      if (autoSpeakRef.current) speak([answer.reply, answer.action, answer.when].filter(Boolean).join(' '), locale);
+    } catch (error) {
+      appendChat({
+        role: 'agent', failed: true,
+        text: error.message === 'gemini_unavailable'
+          ? (locale === 'bn' ? 'পরামর্শ সংযোগ হচ্ছে না।' : 'The advisory service is unavailable.')
+          : t('sendError'),
+      });
+    } finally {
+      chatBusyRef.current = false;
+      setChatBusy(false);
+    }
+  }, [appendChat, sendAction, speak, locale, t, damageSlot, refreshTasks]);
+
+  const capture = useVoice((text) => sendChat(text), 'report', locale);
+  const voice = { ...capture, start: () => { stopSpeaking(); capture.start(); } };
+  useEffect(() => {
+    const close = e => {
+      if (e.key === 'Escape') { setModal(''); setSidebar(false); setProfileOpen(false); stopSpeaking(); }
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [stopSpeaking]);
+
+  async function saveProfile(form, slot) {
+    const chosen = slot ?? state.fields.length;
+    const saved = await runTurn('profile', { field: form, slot: chosen });
+    if (!saved) throw new Error('profile');
+    appendChat({ role: 'agent', text: saved.reply });
+  }
+  async function loadMemory() {
+    setMemory(null);
+    setModal('memory');
+    try { setMemory(await api('/api/memories')); }
+    catch { setMemory({ error: locale === 'bn' ? ' Geniffy থেকে স্মৃতি আনা যায়নি।' : 'Could not load memories.' }); }
+  }
+
+  if (loading) return <div className="loading-screen"><span className="loading-mark"><Sprout size={28} /></span><span>{t('loading')}</span></div>;
+  if (loadError) return <main className="welcome">
+    <header><Brand locale={locale}/><LanguageSwitch locale={locale} onChange={changeLocale}/></header>
+    <section className="reconnect">
+      <h1>{locale === 'en' ? 'Reconnecting…' : 'আবার সংযোগ করছি…'}</h1>
+      <p role="alert">{loadError === 'origin_offline'
+        ? (locale === 'en' ? 'The demo server is offline. This page will retry automatically.' : 'ডেমো সার্ভার এখন বন্ধ। একটু পরেই আবার চেষ্টা করব।')
+        : (locale === 'en' ? 'We could not load your farm. We will try again automatically.' : 'জমির খাতা খুলতে পারিনি। একটু পরেই আবার চেষ্টা করব।')}</p>
+      <button className="primary-button" onClick={refresh}>{t('retry')}</button>
+    </section>
+  </main>;
+  if (!state?.signedIn) return <Onboarding onComplete={refresh} locale={locale} onLocaleChange={changeLocale} />;
+
+  const toggleAutoSpeak = () => {
+    setAutoSpeak((old) => {
+      const next = !old;
+      localStorage.setItem('sathi-autospeak', next ? 'on' : 'off');
+      return next;
+    });
+  };
+
+  const value = {
+    damageSlot, setDamageSlot, state, locale, t, setNotice, speak, speakBusy: speechBusy, runTurn, voice,
+    chat, chatBusy, sendChat, sendAction, autoSpeak, toggleAutoSpeak,
+    farmProfile, geo, refreshGeo, soilCards, refreshSoil, scans, refreshScans,
+    tasks, refreshTasks, callLog, setPage, setProfileOpen, setNewProfile,
+    openMemory: loadMemory, openLog: () => setModal('log'),
+  };
+
+  let content;
+  if (page === 'farm') content = <FarmPage />;
+  else if (page === 'fields') content = <FieldsPage onAdd={() => { setNewProfile(true); setProfileOpen(true); }} />;
+  else if (page === 'map') content = <MapPage />;
+  else if (page === 'soil') content = <SoilPage />;
+  else if (page === 'growing') content = <GrowingPage />;
+  else if (page === 'fuel') content = <FuelPage />;
+  else if (page === 'markets') content = <MarketsPage />;
+  else if (page === 'scans') content = <ScansPage />;
+  else if (page === 'advisory') content = <AdvisorPage />;
+  else if (page === 'weather') content = <WeatherPage />;
+  else if (page === 'stores') content = <InventoryPage />;
+  else if (page === 'reports') content = <ReportsPage />;
+  else if (page === 'tasks') content = <TasksPage />;
+  else content = <InfoPage kind={page} />;
+
+  return <FarmContext.Provider value={value}>
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          <IconButton icon={Menu} label={t('menu')} onClick={() => setSidebar((old) => !old)} />
+          <Brand locale={locale} />
+          <button className="farm-chip" type="button" onClick={() => setModal('farm-details')}>
+            <Sprout size={16} /><span>{farmProfile?.area_words || (farmProfile?.area_value
+              ? `${farmProfile.area_value} ${farmProfile.area_unit}` : (locale === 'bn' ? 'জমি যোগ করুন' : 'Add a farm'))}</span>
+          </button>
+        </div>
+        <nav className="top-actions" aria-label={t('memory')}>
+          <LanguageSwitch locale={locale} onChange={changeLocale} />
+          <IconButton icon={BookOpen} label={t('memory')} onClick={loadMemory} />
+          <IconButton icon={AudioLines} label={t('memoryActivity')} onClick={() => setModal('log')} />
+          {location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? <IconButton icon={Send} label={t('connectTelegram')} onClick={() => setModal('telegram')} /> : null}
+          <IconButton icon={Settings} label={t('farmDetails')} onClick={() => setModal('farm-details')} />
+        </nav>
+      </header>
+      <div className="body-layout">
+        {sidebar && <button className="sidebar-scrim" type="button" aria-label={t('close')} onClick={() => setSidebar(false)} />}
+        <aside className={`sidebar ${sidebar ? 'open' : ''}`}>
+          <LanguageSwitch locale={locale} onChange={changeLocale} />
+          {NAV.map((group) => <div className="nav-group" key={group.label}>
+            <p className="nav-label">{locale === 'bn' ? ({ Main: 'প্রধান', Agronomy: 'কৃষি', Management: 'ব্যবস্থাপনা' }[group.label]) : group.label}</p>
+            {group.items.map(([key, Icon]) => <button type="button" key={key} className={page === key ? 'active' : ''}
+              onClick={() => { setPage(key); setSidebar(false); }}>
+              <Icon size={18} aria-hidden="true" /><span>{t(key)}</span>
+            </button>)}
+          </div>)}
+          <div className="sidebar-foot"><span className="test-badge"><span />{t('testData')}</span></div>
+        </aside>
+        <div className="content-area"><React.Suspense fallback={<p role="status">{t('loading')}</p>}>
+          {content}
+        </React.Suspense></div>
+      </div>
+    </main>
+
+    {profileOpen && <ProfileForm field={state.field} isNew={newProfile} onSave={saveProfile} speak={speak}
+      locale={locale} onClose={() => { setProfileOpen(false); setNewProfile(false); }} />}
+    {modal === 'farm-details' && <FarmDetailsPanel profile={farmProfile} locale={locale} onSave={saveFarmDetails} onClose={() => setModal('')} />}
+    {modal === 'memory' && <MemoryPanel data={memory} onClose={() => setModal('')} locale={locale} speak={speak} />}
+    {modal === 'log' && <LogPanel calls={callLog} onClose={() => setModal('')} locale={locale} />}
+    {modal === 'telegram' && <TelegramPanel onClose={() => setModal('')} speak={speak} locale={locale} />}
+    {notice && <p className="workspace-notice" role="status">{notice}</p>}
+  </FarmContext.Provider>;
+}
+
+createRoot(document.getElementById('root')).render(<App />);

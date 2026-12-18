@@ -1,18 +1,29 @@
 {
   "name": "foshole-sathi",
-  "version": "1.0.0",
-  "private": true,
+  "version": "2.0.0",
   "type": "module",
+  "private": true,
   "engines": {
     "node": ">=22.14"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=.env src/server/index.js",
-    "start": "npm run dev",
-    "test": "node --test tests/*.test.js",
-    "test:live": "node --env-file-if-exists=.env --test tests/live.js"
+    "build": "vite build src/app --outDir ../../dist --emptyOutDir",
+    "dev": "npm run build && node scripts/python.mjs server.py",
+    "start": "node scripts/python.mjs server.py",
+    "test": "node scripts/python.mjs -m pytest -q tests",
+    "test:live": "node scripts/python.mjs -m pytest -s tests/live.py tests/live_followup.py",
+    "demo:origin": "node scripts/python.mjs scripts/demo_origin.py",
+    "models": "node scripts/python.mjs scripts/models.py"
   },
   "dependencies": {
-    "geniffy": "^0.8.0"
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/noto-sans-bengali": "^5.3.1",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
   }
 }

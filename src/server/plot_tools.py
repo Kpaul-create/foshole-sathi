@@ -1,0 +1,177 @@
+"""Plot calculations and record-backed answers shared by the web and bot."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+
+from .accounts import Problem, require
+from .fuel import plan
+from .weather import forecast
+
+log = logging.getLogger("farm.plots")
+
+
+def owned_slot(account, slot):
+    require(type(slot) is int and any(e["kind"] == "profile" and e["slot"] == slot
+                                       for e in account.index), "field")
+    return slot
+
+
+def saved_plan(store, uid, slot, point):
+    rows = store.plot_records(uid, slot, "fuel")
+    if not rows:
+        return None
+    inputs = rows[0]["inputs"]
+    # Recalculate against the current outline. A removed boundary invalidates
+    # an area-derived estimate until another area has been confirmed.
+    if not point and not inputs.get("areaHa"):
+        return None
+    return {**plan(inputs, point and point["areaHa"]), "createdAt": rows[0]["createdAt"]}
+
+
+def summary(store, uid, field):
+    slot = field["slot"]
+    point = store.geometry(uid).get(slot)
+    return {
+        "area_ha": point["areaHa"] if point else None,
+        "soil": store.soil(uid, slot),
+        "fuel_estimate": saved_plan(store, uid, slot, point),
+        "market_reports": store.plot_records(uid, slot, "market")[:6],
+    }
+
+
+async def conditions(point):
+    if not point:
+        return None
+    try:
+        async with asyncio.timeout(8):
+            return await forecast(point["centerLat"], point["centerLon"])
+    except (Problem, TimeoutError) as exc:
+        log.warning("Weather lookup unavailable (%s)", type(exc).__name__)
+        return None
+
+
+async def growing_info(field, point, soil, weather):
+    from .growing import guidance
+    return await guidance(point and point["centerLat"], point and point["centerLon"],
+                          field, soil, weather)
+
+
+async def enriched_context(store, uid, question, context):
+    field = context.get("active_plot")
+    if not field:
+        return
+    slot = field["slot"]
+    point = store.geometry(uid).get(slot)
+    context.update(summary(store, uid, field))
+    context["inventory"] = [i["statement"] for i in store.inventory(uid)[:12]]
+    context["open_tasks"] = [t["title"] for t in store.tasks(uid) if t["slot"] in (slot, None)][:8]
+    weather = await conditions(point)
+    if weather:
+        context["weather_estimates"] = {k: weather.get(k) for k in (
+            "source", "time", "temperature", "humidity", "precipitation", "soilMoisture",
+            "soilTemperature", "wind", "days")}
+    if re.search(r"soil|grow|cultivat|plant|fruit|vegetable|crop|harvest|yield|মাটি|মাটির|চাষ|ফল|সবজি|ফসল", question, re.I):
+        try:
+            async with asyncio.timeout(12):
+                info = await growing_info(field, point, context.get("soil"), weather)
+                context["growing_guidance"] = info.get("summary")
+                context["crop_examples"] = info.get("examples", [])
+                context["soil_check"] = {k: info.get(k) for k in (
+                    "source", "reported", "estimate", "measured", "step", "ph")}
+        except (Problem, TimeoutError) as exc:
+            log.warning("Plot guidance unavailable (%s)", type(exc).__name__)
+    if point and re.search(r"market|stock|demand|mandi|sell|buyer|হাট|মজুত|মজুদ|বাজার|বিক্রি|চাহিদা", question, re.I):
+        from .markets import nearby
+        try:
+            async with asyncio.timeout(8):
+                near = await nearby(point["centerLat"], point["centerLon"])
+                context["nearby_markets"] = [
+                    {k: item.get(k) for k in ("name", "nameBn", "distanceKm")}
+                    for item in near["markets"][:5]]
+        except (Problem, TimeoutError) as exc:
+            log.warning("Market lookup unavailable (%s)", type(exc).__name__)
+
+
+def local_answer(question, language, context):
+    """Answer numeric lookups from the selected plot, even with Gemini turned off."""
+    field = context.get("active_plot")
+    if not field:
+        return None
+    name = field["name"]
+    bn = language == "bn"
+    def result(reply, action):
+        return {"reply": f"{name} · {reply}", "action": action, "when": "আজ" if bn else "Today",
+                "evidence": [], "citations": [], "offline": False, "source": "plot"}
+    if re.search(r"\b(fuel|diesel|petrol|litres?|liters?)\b|তেল|ডিজেল|জ্বালানি", question, re.I):
+        estimate = context.get("fuel_estimate")
+        if not estimate:
+            return result("জ্বালানির মাপ রাখা নেই।" if bn else "I don't have a fuel measurement yet.",
+                          "জ্বালানি পাতায় একবারের মাপ দিন।" if bn else "Enter a measured pass in Fuel.")
+        inputs = estimate["inputs"]
+        amount = estimate["totalLitres"]
+        passes = inputs["passes"]
+        vehicle = inputs["vehicle"]
+        area = estimate["areaHa"]
+        return result(
+            f"{vehicle} দিয়ে {area} হেক্টরে {passes} বারে প্রায় {amount} লিটার লাগবে।" if bn else
+            f"{vehicle} needs an estimated {amount} L for {passes} pass(es) over {area} ha.",
+            "জ্বালানি পাতায় একই কাজের আরেকটি মাপ মিলিয়ে দেখুন।" if bn else
+            "Compare another measurement for the same job in Fuel.")
+    if re.search(r"market|mandi|demand|nearby|হাট|বাজার|চাহিদা", question, re.I):
+        reports = context.get("market_reports") or []
+        near = context.get("nearby_markets") or []
+        matched = [r for r in reports if r.get("produce", "").casefold() in question.casefold()]
+        entry = (matched or reports or [None])[0]
+        if entry and not re.search(r"nearby|nearest|closest|কাছের|কাছাকাছি", question, re.I):
+            stamp = entry["createdAt"][:10]
+            reply = f"{stamp} · {entry['marketName']} · {entry['produce']}. "
+            reply += (f"আপনার খবর। মজুত {entry['stock'] or 'অজানা'}। চাহিদা {entry['demand'] or 'অজানা'}।"
+                      if bn else f"Your report listed stock as {entry['stock'] or 'unknown'} and demand as {entry['demand'] or 'unknown'}.")
+        elif near:
+            market = near[0]
+            reply = f"{market.get('nameBn') or market['name'] if bn else market['name']} · {market['distanceKm']} km. "
+            reply += ("আজকের মজুত ও চাহিদার সরাসরি তথ্য নেই।" if bn else "I have no live stock or demand feed.")
+        else:
+            reply = "কোনও বাজারের তথ্য নেই।" if bn else "No matching market data is available."
+        return result(reply, "যাওয়ার আগে ক্রেতার কাছে যাচাই করুন।" if bn else "Check with the buyer before travelling.")
+    if re.search(r"\b(humidity|weather|forecast|temperature)\b|আর্দ্রতা|আবহাওয়া|তাপমাত্রা", question, re.I):
+        data = context.get("weather_estimates")
+        if data and data.get("humidity") is not None:
+            return result(
+                f"আনুমানিক তাপমাত্রা {data['temperature']}°C, বাতাসের আর্দ্রতা {data['humidity']}%।" if bn else
+                f"Open-Meteo estimates {data['temperature']}°C and {data['humidity']}% relative humidity.",
+                "বেরোনোর আগে পূর্বাভাস দেখুন।" if bn else "Check the forecast before going out.")
+    if re.search(r"\b(area|hectares?|how big)\b|আয়তন|জমির মাপ", question, re.I) and context.get("area_ha"):
+        return result(f"{context['area_ha']} ha.", "মানচিত্রে সীমানা যাচাই করুন।" if bn else "Verify the corners on the map.")
+    check = context.get("soil_check")
+    if check and re.search(r"soil|মাটি", question, re.I) and not re.search(
+            r"grow|vegetables?|fruit|চাষ|ফল|সবজি", question, re.I):
+        reported = check.get("reported")
+        mapped = check.get("estimate")
+        pieces = []
+        if reported:
+            pieces.append(f"আপনার কথা অনুযায়ী {reported}।" if bn else f"You reported {reported}.")
+        if check.get("ph"):
+            pieces.append(f"pH {check['ph']}.")
+        if mapped:
+            texture = mapped["texture"][language]
+            pieces.append(f"মানচিত্রের অনুমান {texture}।" if bn else f"SoilGrids estimates {texture} at 0–5 cm.")
+        return result(" ".join(pieces) or ("মাটি সম্পর্কে তথ্য নেই।" if bn else "The texture is unknown."),
+                      check["step"][language])
+    if context.get("crop_examples") and re.search(
+            r"tomato|guava|vegetable|fruit|টমেটো|পেয়ারা|সবজি|ফল চাষ", question, re.I):
+        examples = context["crop_examples"]
+        tip = examples[0 if re.search("guava|fruit|পেয়ারা|ফল", question, re.I) else 1]
+        title = tip["name"][language]
+        response = result((f"উদাহরণ হিসেবে {title}।" if bn else f"One example to consider is {title}."),
+                          tip["tip"][language])
+        response["when"] = ""
+        response["evidence"] = [{"q": title, "a": tip["tip"][language], "url": tip["url"]}]
+        return response
+    if re.search(r"\b(inventory|stock|supplies)\b|মজুত|মজুদ", question, re.I):
+        items = context.get("inventory", [])
+        return result(" · ".join(items[:3]) or ("মজুতের তথ্য নেই।" if bn else "No farm stock is recorded."),
+                      "মজুতের তালিকা মিলিয়ে নিন।" if bn else "Check the count in Stores.")
+    return None

@@ -1,0 +1,21 @@
+// Pages serves the UI from its edge cache. Keep all private requests same-origin.
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/') && url.pathname !== '/health') {
+      return env.ASSETS.fetch(request);
+    }
+    const origin = request.headers.get('Origin');
+    if ((origin && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') {
+      return Response.json({ error: 'origin' }, { status: 403 });
+    }
+    const target = new URL('https://foshole-sathi.kpaul-create.workers.dev');
+    target.pathname = url.pathname;
+    target.search = url.search;
+    const headers = new Headers();
+    for (const name of ['Content-Type', 'Cookie']) {
+      if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+    }
+    return fetch(target, { method: request.method, body: request.body, headers, redirect: 'manual' });
+  }
+};

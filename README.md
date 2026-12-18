@@ -1,117 +1,123 @@
-<img src="docs/readme-banner.jpg" alt="Buildathon 2026 by Studio1" width="100%">
+# ফসল সাথী · Foshole Sathi
 
-# Foshole Sathi · ফসলে সাথী
+[Open the working demo](https://fsathi.pages.dev) · [Deployment and recovery](docs/DEPLOY.md) · [Public integration test](tests/live_site.py)
 
-An English and Bengali voice diary that remembers what a farmer did on each plot and asks the right question on the next visit.
+Studio1 Buildathon 2026 · PS-04 · Team Android (solo) · [@kpaul-create](https://github.com/Kpaul-create)
 
-**Studio1 Buildathon 2026 · PS-04 · Agriculture · Team Android (solo)**
+![Foshole Sathi dashboard](docs/dashboard.png)
 
-## Demo
+## Try the save and return demo
 
-[Watch or download the 3-minute video](https://raw.githubusercontent.com/Kpaul-create/foshole-sathi/main/docs/demo.mp4) · [Slides](docs/slides.pdf) · [MCP transcript](docs/mcp-proof.png) · [Problem statement](https://www.buildathon.studio1hq.com/problem-statements) · [Run locally](#run-it-locally)
+Use invented details only. Choose বাংলা or English. Tap Listen, then say yes with the microphone or type it. Short Bengali recordings can be hard to recognize. If speech fails, tap the checkmark to agree explicitly or try again. Add a plot such as “the field by the pond”, with “dhan” and “aman”. You can add up to eight separate plots in Fields.
 
-![Set up your field in English](docs/start.png)
+1. In Map, choose a plot. Enter a test location such as `22.43, 88.51`, press Go to point, then draw three or more corners. Drag corners to adjust and save. Switch plots or reload to see the saved outline.
+2. In Dashboard report “white spots on leaves”. Confirm only what was done. Advance the demo clock ten days. Reopen the page and answer the plot-specific question with your voice or a thumb. The advisory step asks for professional confirmation before treatment.
+3. Use Weather, Growing guide, Fuel or Markets for the selected plot. Compare two vehicle measurements for the same field task. Check the consent box to save a measurement. In Advisory try “How much fuel will I need?” or “Which markets are nearby?”.
+4. Open Farm memory to hear the current context, inspect the Geniffy activity log, or delete the entire test identity with Forget me.
 
-## The problem
+The [memory module](src/memory/memory.py) calls Geniffy with a server-issued space. [Diary](src/server/diary.py) preserves original words and dated outcomes. [Plot tools](src/server/plot_tools.py) combine measurements and location context for the [adviser](src/server/agent.py). Only the farmer's submissions go into memory. The generated answers and estimates do not.
 
-A bulletin cannot tell whether a farmer already sprayed the north plot, or whether that plot was damaged by a storm. Asking the farmer to repeat their history at every visit makes it harder to check whether the last action helped.
+[Earlier prototype slides](https://github.com/Kpaul-create/foshole-sathi/blob/0faca6a/docs/slides.pdf) · [Earlier demo video](https://github.com/Kpaul-create/foshole-sathi/blob/0faca6a/docs/demo.mp4) · [Earlier architecture](https://github.com/Kpaul-create/foshole-sathi/blob/0faca6a/docs/architecture.png). See [deployment notes](docs/DEPLOY.md) for the current architecture.
 
-## What we built
+## Plot tools
 
-Select **English** or **বাংলা** in the header. The choice changes the interface, recorded prompts and microphone language together. The browser remembers the choice and keeps unfinished field details when you switch. Pick the crop by its picture, then speak or tap a report. Each response ends with one dated action. A reported cyclone warning pauses field visits until the user confirms an official all-clear. The separate **Village alerts** exercise uses fictional plot totals and mandi prices. Change the village, crop or target to see the alert change. It never reads private diaries.
+- [Map](src/app/pages/MapPage.jsx) and [weather](src/server/weather.py) use the saved boundary for each field. Temperature, humidity and surface soil moisture are weather model estimates. A missing boundary prompts you to draw one.
+- [Growing guide](src/server/growing.py) uses the mapped centre to sample [ISRIC SoilGrids](https://isric.org/explore/soilgrids/) predictions for the top 5 cm at 250 m resolution. The texture triangle organizes sand, silt and clay estimates. Check the farmer's own observations or a soil test first. Examples link to the National Horticulture Board's guidance for guava and tomato nurseries.
+- [Fuel](src/server/fuel.py) multiplies measured litres per hectare by area and passes. The price is optional. A comparison holds the field job, area, pass count and price constant.
+- [Markets](src/server/markets.py) ranks a limited directory of 36 West Bengal locations by straight-line distance. The directory uses [OpenStreetMap contributors' data under ODbL](https://www.openstreetmap.org/copyright). Individual locations link to their source. Stock and demand are private, dated, farmer-confirmed observations. There is no live mandi stock feed.
+- [Advisory](src/app/pages/AdvisorPage.jsx) answers direct measurement lookups from the selected plot, including when Gemini is off. Gemini receives context only after a separate opt-in. On the local Telegram integration, use `/fuel`, `/markets`, `/demand`, `/soil`, `/grow` and `/weather`.
 
-This is a test-data prototype. A farm officer must decide whether a spray is needed. The app cannot diagnose disease, prescribe a product or verify a warning. Timing follows a demo scenario. For actual emergencies follow [official NDMA guidance](https://sachet.ndma.gov.in/DosDont).
+![Growing guide with separate reported and mapped soil](docs/growing.png)
 
-## How Geniffy is used
+Voice-first, Bengali farm diary for the Studio1 Buildathon 2026 PS-04 climate-resilient farm advisory. Each test farmer has a private Geniffy space. The app preserves a farmer's own words for plots, crops, seasons, and symptoms; aliases only help classify what was said.
 
-| Step | What happens | Code |
-| --- | --- | --- |
-| Save | After consent the server creates a private space. A tap or confirmed speech choice becomes a dated user report. Only a farmer-confirmed application starts the spray timer. | [Memory adapter](src/memory/index.js) |
-| Return | Close the tab and open the same URL in the same browser. The opaque HttpOnly cookie resolves to the same server-assigned farmer ID. | [Session handler](src/server/index.js) |
-| Retrieve | Each visit starts with `briefing({cue})`. The server reads exact event dates via `files.get()` in the same space. The memory view also calls `context()`. | [Recall](src/memory/index.js) |
-| Continue | On day ten the diary asks how the spots changed. The reported outcome determines the next action. | [Decision rules](src/server/advice.js) |
+## What works
 
-The only Geniffy client lives in **src/memory**. Live diaries use Geniffy for both learned notes and the structured record. The server stores a session mapping locally. Generated summaries are read-only and never control field actions. Plot changes use `memories.correct()` on a learned profile fact. The earlier log stays accessible, and switching back to the same plot, crop, season and sowing date restores it. **Memory → Forget me** calls `forgetSpace()` and removes the local mapping. Use it before clearing browser data. A downloaded calendar file remains under your control.
+- Spoken Bengali consent before a test account is created; no real phone number is collected.
+- Local Whisper transcription; audio is converted to 16 kHz PCM in the browser and sent only to this server.
+- One local Geniffy client and one `user_<server-issued-phone-digest>` space per account. Only `src/memory/memory.py` calls Geniffy.
+- `briefing(cue=...)` before each diary action and before local classification; briefings are notes inside the local model's `<memory>` system-prompt tags.
+- Dated, farmer-worded notes in Geniffy, a verbatim file journal, plot/crop corrections, a live request-ID log, `context()` recall, and forget-space.
+- A voice-first farm journal and inventory log. Exact stock statements (for example, farmer-described seed, compost, tools or spray) are recalled before the next reply; safe, limited storage/use reminders do not invent quantities or prescribe chemicals.
+- A Day 0 report → confirmed action → fast-forward to Day 10 → voice/thumbs follow-up; cyclone warning and per-plot damage recording.
+- Bengali and English navigation, speech transcription, and speech playback; the original-word farm journal remains available in either interface language.
+- Farm-size profile and inventory statements are written to the farmer's Geniffy space and linked to their structured local records; corrections replace the prior learned fact. Typed or spoken questions use the latest Geniffy briefing with current plots, journal, inventory, and photo labels.
+- A seasonal photo storage API and a CPU MobileNet image sorter. The sorter only labels broad image categories.
+- An interactive field map (Leaflet + OpenStreetMap) where each plot's boundary can be tapped out; the server computes the polygon area in hectares and stores it per plot.
+- A per-plot soil card (farmer-reported type, colour, texture, pH, drainage, organic matter, moisture) that only turns those observations into grounded, non-prescriptive notes — there is no soil-from-photo model.
+- Leaf screening with a pinned CPU MobileNetV2 PlantVillage classifier (38 named plant/disease classes). It reports the top three labels with confidence, flags when the plant family does not match the plot crop, and always routes to a local extension worker instead of prescribing a spray.
+- The Foshole Sathi Agent, a grounded advisory agent: Gemini plans over read-only tools (memory, plots, soil, scans, inventory, tasks) and can save one next step as a task. Agronomic claims are checked against KissanAI's climate-smart agriculture QA reference notes (`scripts/kb.py` builds the local knowledge base). Without a Gemini key it degrades to a clearly labelled retrieval-only answer. It never diagnoses from a photo alone and never invents doses, prices or quantities.
+- JPG, PNG, WebP, AVIF, and HEIC/HEIF uploads are decoded on the server and resized before storage. Use files under 5.9 MB for the public demo or up to 32 MB on localhost.
+- Optional Gemini suggestions, only after the farmer opts in. Gemini receives text context, never photo bytes; its answer is kept separate from farmer memory.
+- A SQLite structured store with a D1-compatible schema migration, keeping the local demo runnable without a cloud account.
+- The live Geniffy log uses a lightweight, pointer-only React Bits Spotlight Card adaptation; it stays static on touch and for reduced-motion preferences.
+- An optional Telegram bot with voice-note transcription, Bengali audio replies, farm/inventory actions, and a one-time pairing code tied to the signed-in test farmer.
 
-Codex connected to Geniffy over MCP during development. An isolated project space held a technical note about follow-up dates. A second connection retrieved it. Both temporary scoped keys were revoked. See the [connection transcript](docs/mcp-proof.txt). The marketplace alone does not establish a connection.
+This is a test-data demo, not an agronomist or an operational weather warning service. It does not prescribe pesticides. For suspected disease or a worsening crop, it directs the farmer to a local agricultural extension worker.
 
-![Bengali follow-up after a spray on the north paddy plot](docs/return.png)
+## Windows setup
 
-## Impact
+Prerequisites: Node.js 22.14+, Python 3.12 x64, and a Geniffy API key. A Gemini key is optional and is needed only for the Ask page. Both keys stay in server environment variables only.
 
-In the recorded case, two visits require **zero field details retyped** on return. Fewer spots schedule a check in two days. A spreading or unchanged problem prompts contact with an officer today. This measures the demo workflow only. No farmer trial, yield gain or cost saving is claimed.
-
-## How it works
-
-![System architecture](docs/architecture.png)
-
-| Layer | Choice |
-| --- | --- |
-| Frontend | HTML, CSS, JavaScript, original SVG illustrations and English and Bengali audio clips loaded on demand |
-| Backend | Node.js HTTP server on loopback, one process, no build step |
-| AI and advice | Geniffy learns and retrieves notes. Explicit rules select fixed demo phrases without a separate LLM key. |
-| Memory | Geniffy JavaScript SDK, one space per browser profile, synthetic events only |
-
-## Project structure
-
-```text
-.env.example        Blank configuration
-.gitignore          Excludes .env, sessions and dependencies
-docs/               Slides, diagram, video and MCP proof
-src/memory/         Four-function Geniffy adapter
-src/app/            Bengali and English UI, audio and illustrations
-src/server/         API, private sessions and dated decision rules
-tests/              Local and live SDK checks
+```powershell
+npm install
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 ```
 
-## Run it locally
+Put your Geniffy key in `.env` as `GENIFFY_API_KEY=...`; do not commit `.env`. To enable Gemini suggestions, set `GEMINI_API_KEY=...` and optionally `GEMINI_MODEL=gemini-2.5-flash`. Farmers must separately enable Gemini in Farm details. Download and verify the pinned speech and image models once:
 
-Use Node.js 22.14+ and npm. Tested with Node 24.
-
-```sh
-git clone https://github.com/Kpaul-create/foshole-sathi.git
-cd foshole-sathi
-npm ci
+```powershell
+npm run models
 ```
 
-Copy `.env.example` to `.env` only on a fresh checkout. Put a [Geniffy API key](https://geniffy.com/app/keys) in `GENIFFY_API_KEY`. Leave `PORT` blank for 3030. Never commit the key.
+Start the app:
 
-```sh
+```powershell
 npm run dev
 ```
 
-Open [127.0.0.1:3030](http://127.0.0.1:3030) and check the consent line says **Geniffy**. With no key the server labels a separate file-backed **Local rehearsal**. Use Geniffy for judging. Service failures never silently switch modes. Restart the server after changing the key.
+Open http://127.0.0.1:8000. Startup writes a unique temporary note to Geniffy, waits for it to be learned, checks `briefing()` retrieves it, then erases the temporary space. Missing Geniffy keys or any failed check stop server startup. Without a Gemini key, the farm journal, inventory, local photo sorting, and Geniffy memory still work; the Ask page reports that Gemini is not configured.
 
-### Reproduce the demo
+If port 8000 is already in use, start on another local port:
 
-1. English opens by default. Keep North field, paddy and the sample date. Consent and open the diary.
-2. Tap **Leaf spots**. In this scenario an officer approves a spray and the farmer applies it. Tap **I used the approved spray** and confirm. Save the optional calendar file.
-3. Close the tab. Reopen the same address. Tap **Demo · Return on…** to advance the demonstration clock ten days and reload the page.
-4. Switch to **বাংলা** and press **শুনুন** (Listen). The question means “Did the spots get better?” Switch back to **English**, open **Memory** and expand the original notes. Geniffy may take a minute to learn new facts.
-5. Report **Fewer spots**, then try **Storm damage** and **Cyclone warning**. Confirm the simulated all-clear. Edit the plot, review the archive and finish with **Forget me**.
+```powershell
+$env:PORT = "8001"
+npm run dev
+```
 
-Speech input needs a compatible browser, permission and possibly a network connection. Try “leaf spots” in English or “patay daag” in Bengali. The app matches short phrases to the choices on screen. Confirm the suggested report or tap a picture if the phrase is unclear. The browser may process audio externally. Only confirmed selections reach our server. Recorded prompts and tap controls work without a speech engine. The video uses synthetic narration and the same Bengali follow-up audio as the app.
+## Optional Telegram bot
 
-Live memory requires connectivity. The app assumes one test farmer per browser profile. Use a separate browser profile for a second farmer. Production would require authenticated accounts, shared-device sign-out and field validation.
+Create a bot with BotFather and set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env`. The local app automatically long-polls Telegram when no webhook is configured, so localhost works without a public URL. For a public HTTPS deployment, set `TELEGRAM_WEBHOOK_SECRET` and configure the webhook instead; the app detects it and disables polling. Keep all values server-side. Then use the Telegram icon in the app to create a ten-minute pairing code. The farmer sends that code to the bot; future text and voice messages use the same local login and Geniffy space as the web app. Telegram sender IDs are hashed for the account-to-bot link and never select a Geniffy space directly.
 
-### Tests
+The bot works like the agent: free text and voice notes are recorded as field activities, questions reach the advisory agent, `/ask` forces an agent question, and `🌤 আজকের খবর` (or `/recap`) sends a daily recap with live Open-Meteo weather, the next step and an open task. Replies are text plus Bengali/English voice.
 
-```sh
+```powershell
+.\.venv\Scripts\python.exe scripts\set-telegram-webhook.py https://your-host.example/api/telegram/webhook
+```
+
+Install `ffmpeg` on the server for Telegram voice-note transcription. Text messages work without ffmpeg. The bot uses Telegram's real Bot API and Edge TTS; no Telegram or Geniffy responses are mocked.
+
+## Tests
+
+```powershell
 npm test
 npm run test:live
 ```
 
-The local suite checks speech matching and all 13 prompts in both languages along with isolation, consent, date rollover, warning priority, stale requests, correction and deletion. The live test uses the configured account, waits for Geniffy learning, checks retrieval and correction, then erases its random test space in a finally block. It uses account quota.
+`test:live` uses the real Geniffy service and the configured key; it creates throwaway test spaces and deletes them at the end. It proves private-space isolation, exact farmer words across a recovered session, Day 10 recall, correction, and cyclone damage capture. It is never a mock/offline Geniffy test.
 
-## Team
+## Stack and data boundaries
 
-[Kanish Paul](https://github.com/Kpaul-create) · Team Android · Solo developer
-
-## Submission checklist
-
-- [x] Public source and server-only configuration example
-- [x] Save, return, retrieve and continue demonstrated with Geniffy
-- [x] Three-minute video, architecture, template PDF and MCP evidence
-- [ ] [Developer feedback form](https://forms.gle/mLqomeCAViCzQPEN7) and event submission by the participant
-
-Built for [Studio1 Buildathon](https://www.buildathon.studio1hq.com) with [Geniffy](https://docs.geniffy.com/getting-started).
+- FastAPI backend in `server.py`; React/Vite farmer dashboard in `src/app/` (Leaflet map, soil, leaf scans, the advisory agent, tasks), plus the paired Telegram route.
+- Local models in `.models/` (installed by `npm run models` with pinned SHA-256): Whisper speech, Qwen classification, MobileNet ImageNet sorting and the MobileNetV2 PlantVillage leaf screener. The KissanAI reference notes are stored in `src/server/data/agronomy_kb.json`, rebuilt with `scripts/kb.py`.
+- The advisory agent receives the farmer's plots, briefing, recent diary notes and the matched reference notes as untrusted data. Image bytes are never sent to Gemini, and the local leaf classifier never authorises a treatment.
+- All Geniffy calls live in `src/memory/memory.py`. `GENIFFY_API_KEY` is read by the server-side Geniffy client from the environment, never exposed to Vite.
+- Local sign-in uses a random, non-dialable test identity; the browser never chooses or submits a farmer ID.
+- Local SQLite stores session/account state, structured acreage, inventory, photo metadata, and the Geniffy source IDs that allow later profile/inventory edits to correct prior facts. Verbatim farmer statements live in that farmer's Geniffy space; Gemini replies are not written as memory.
+- Photo files and local inference models stay on the server. Gemini receives no image data, and the ImageNet classifier is an organizer, not a crop-health diagnostic.
+- The hosted UI runs on Cloudflare Pages. The Worker connects to a Windows Python service, which must be signed in, online and awake. See [deployment notes](docs/DEPLOY.md).
+- The portrait and panorama artwork are optimized public assets; local inference models, `.env`, and account data are git-ignored.
+- The main mic is high-contrast and accessible; field details can be spoken, controls provide audio labels, and reduced-motion is respected.
+- The Spotlight Card treatment is based on [React Bits](https://reactbits.dev/components/spotlight-card) and is limited to the technical demo log.
