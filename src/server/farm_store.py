@@ -315,7 +315,8 @@ class FarmStore:
         lat = round(sum(p[0] for p in points) / len(points), 7)
         lon = round(sum(p[1] for p in points) / len(points), 7)
         area = self._area_hectares(points)
-        now = _now()
+        # Boundary revisions must distinguish fast consecutive edits.
+        now = datetime.now(timezone.utc).isoformat(timespec="microseconds")
         with self.connection() as db:
             db.execute(
                 "INSERT INTO field_geometries(uid,slot,geometry,center_lat,center_lon,area_ha,updated_at) "

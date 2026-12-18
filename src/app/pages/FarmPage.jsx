@@ -9,7 +9,7 @@ import { t as translate } from '../i18n.js';
 export default function FarmPage() {
   const {
     state, locale, farmProfile, geo, tasks, chat, chatBusy, sendChat, sendAction,
-    voice, speak, setPage, setProfileOpen, setNewProfile, openMemory, openLog,
+    voice, speak, setPage, setProfileOpen, setNewProfile,
     autoSpeak, toggleAutoSpeak, damageSlot, setDamageSlot,
   } = useFarm();
   const t = (key) => translate(locale, key);
@@ -185,15 +185,16 @@ export default function FarmPage() {
           </div>) : <p className="empty-note">{t('noTasks')}</p>}
         </section>
         <section className="side-card">
-          <header className="card-title"><span><BookOpen size={18} />{t('landMemory')}</span>
-            <button className="icon-button tiny" type="button" aria-label={t('memory')} onClick={openMemory}><ChevronRight size={16} /></button></header>
+          <header className="card-title"><span><Map size={18} />{t('plan')}</span>
+            <button className="icon-button tiny" type="button" aria-label={t('plan')} onClick={()=>setPage('plan')}><ChevronRight size={16} /></button></header>
           {field ? <>
             <div className="memory-field-title"><span className="memory-icon"><Sprout size={18} /></span>
               <div><strong>{field.name}</strong><small>{field.crop} · {field.season}</small></div></div>
             {state.problem && <div className="memory-detail"><Waves size={16} /><span>{state.problem.words}</span></div>}
             {state.applied && <div className="memory-detail"><CheckCircle2 size={16} /><span>{state.applied.words}</span></div>}
           </> : <p className="empty-note">{locale === 'bn' ? 'প্রথমে জমি যোগ করুন' : 'Add your first plot'}</p>}
-          <button className="text-link" type="button" onClick={openLog}><AudioLines size={16} />{t('memoryActivity')}<ChevronRight size={16} /></button>
+          <button className="text-link" type="button" onClick={()=>setPage(field ? (geo?.[field.slot] ? 'plan':'map') : 'fields')}>
+            {t(!field?'addPlot':geo?.[field.slot]?'plan':'startDraw')}<ChevronRight size={16} /></button>
         </section>
       </aside>
     </div>

@@ -112,12 +112,12 @@ export function InventoryPage() {
 }
 
 export function ReportsPage() {
-  const { state, locale, openMemory, openLog, speak } = useFarm();
+  const { state, locale, setPage, openLog, speak } = useFarm();
   const events = [...(state.events || [])].reverse().slice(0, 10);
   return <section className="workspace-page">
     <PageHeader icon={BookOpen} title={t(locale, 'reports')} subtitle={t(locale, 'reportHelp')} />
     <div className="report-actions">
-      <button className="report-action" type="button" onClick={openMemory}><BookOpen size={20} /><span>{t(locale, 'memory')}</span></button>
+      <button className="report-action" type="button" onClick={()=>setPage('plan')}><BookOpen size={20} /><span>{t(locale, 'plan')}</span></button>
       <button className="report-action" type="button" onClick={openLog}><ClipboardList size={20} /><span>{t(locale, 'memoryActivity')}</span></button>
     </div>
     <div className="report-list">

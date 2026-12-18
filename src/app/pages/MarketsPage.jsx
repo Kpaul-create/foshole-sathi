@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, MapPin, Mic, RefreshCw, Square, Store, Volume2 } from 'lucide-react';
 import { useFarm } from '../context.js';
 import { api, useVoice } from '../lib.js';
-import { BuyerLeads } from '../Planning.jsx';
+import Trade from './Trade.jsx';
 import { PageHeader } from '../ui.jsx';
 import '../markets.css';
 
@@ -183,14 +183,13 @@ export default function MarketsPage() {
   const en = locale === 'en';
   return <section className="workspace-page markets-page">
     <PageHeader icon={Store} title={en ? 'Nearby markets' : 'কাছের বাজার'}
-      subtitle={en ? 'West Bengal market directory and your own stock and demand reports. No live market feed.'
-        : 'পশ্চিমবঙ্গের বাজারের তালিকা আর আপনার দেওয়া মজুত ও চাহিদার তথ্য। সরাসরি বাজারের খবর নয়।'}
+      subtitle={en ? 'West Bengal wholesale reports, trade contacts and your own market notes.'
+        : 'পশ্চিমবঙ্গের পাইকারি দর, যোগাযোগ ও আপনার নিজের বাজারের খবর।'}
       actions={fields.length > 0 && <select className="header-select" value={slot} aria-label={t('selectPlot')}
         onChange={(event) => setSlot(Number(event.target.value))}>
         {fields.map((item) => <option value={item.slot} key={item.slot}>{item.name}</option>)}
       </select>} />
-    <details className="plan-extra"><summary>{en ? 'Vegetable trade contacts · South 24 Parganas' : 'সবজি ব্যবসার যোগাযোগ · দক্ষিণ ২৪ পরগনা'}</summary>
-      <BuyerLeads bn={!en} /></details>
+    {field && geo?.[slot] && <Trade key={slot+'-'+geo[slot].updatedAt} field={field}/>}
     {field && geo?.[slot] ? <Directory key={`${slot}-${geo[slot].updatedAt}`} slot={slot} />
       : <div className="info-panel"><MapPin size={26} /><p>{t(field ? 'noBoundary' : 'setupSub')}</p>
         <button type="button" className="primary-button" onClick={() => setPage(field ? 'map' : 'fields')}>

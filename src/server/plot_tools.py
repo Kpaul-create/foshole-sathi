@@ -79,7 +79,13 @@ async def enriched_context(store, uid, question, context):
     context["crop_planning"] = crop_planning(question)
     context["inventory"] = [i["statement"] for i in store.inventory(uid)[:12]]
     context["open_tasks"] = [t["title"] for t in store.tasks(uid) if t["slot"] in (slot, None)][:8]
-    weather = await conditions(point)
+    if point and (context["crop_planning"] or re.search(
+            r"market|buyers?|dealer|mandi|price|rate|sell|বাজার|ক্রেতা|দর|দাম", question, re.I)):
+        from .mandi import trade
+        market, weather = await asyncio.gather(trade(point, field["crop"]), conditions(point))
+        context["wb_trade"] = {k: market[k] for k in ("prices", "stale", "checked", "contacts")}
+    else:
+        weather = await conditions(point)
     if weather:
         context["weather_estimates"] = {k: weather.get(k) for k in (
             "source", "time", "temperature", "humidity", "precipitation", "soilMoisture",
@@ -133,6 +139,25 @@ def local_answer(question, language, context):
             f"{vehicle} needs an estimated {amount} L for {passes} pass(es) over {area} ha.",
             "জ্বালানি পাতায় একই কাজের আরেকটি মাপ মিলিয়ে দেখুন।" if bn else
             "Compare another measurement for the same job in Fuel.")
+    if re.search(r"buyer|dealer|whom to call|ক্রেতা|ব্যবসায়ী", question, re.I) and context.get("wb_trade"):
+        lead = context["wb_trade"]["contacts"][0]
+        label = ("বাজার সমিতি" if bn else "Market referral") if lead["role"] == "referral" else ("যোগাযোগ" if bn else "Trade enquiry")
+        return result(f"{label} · {lead['name']} · {lead['district']} · {lead['phone']}",
+                      "গিয়ে বিক্রির আগে ফোনে চাহিদা জেনে নিন।" if bn else "Call to verify buying interest before travel.")
+    if re.search(r"price|mandi rate|বাজারদর|দাম", question, re.I) and context.get("wb_trade"):
+        from .mandi import identify
+        asked = identify(question.strip("?!।"))
+        if asked and asked != identify(field["crop"]):
+            return result("অন্য ফসলের দর জানতে বাজার খুলুন।" if bn else "That is a different commodity.",
+                          "বাজারে ফসল বেছে নিন।" if bn else "Choose that commodity in Markets.")
+        rows = context["wb_trade"]["prices"]
+        if rows:
+            row = rows[0]
+            unit = "প্রতি কুইন্টালে" if bn else "per quintal"
+            return result(f"{field['crop']} · {row['commodity']} · {row['market']} · {row['date']} · ₹{row['modal']} {unit}",
+                          "আজকের দর ফোনে মিলিয়ে নিন।" if bn else "Verify the price with the market before selling.")
+        return result("সাম্প্রতিক দর নেই।" if bn else "No recent West Bengal quote for this crop.",
+                      "বাজারে ফোন করুন।" if bn else "Contact a market before selling.")
     if re.search(r"market|mandi|demand|nearby|হাট|বাজার|চাহিদা", question, re.I):
         reports = context.get("market_reports") or []
         near = context.get("nearby_markets") or []

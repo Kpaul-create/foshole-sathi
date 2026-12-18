@@ -4,10 +4,11 @@ import {
   Check, Keyboard, Pause, AudioLines, BookOpen, Boxes, Camera, ChevronRight, ClipboardList, CloudLightning,
   Layers, Map, Menu, MessageSquareText, Send, Settings, Sprout, Trash2, Volume2, X, Store, Tractor, Leaf,
 } from 'lucide-react';
-import '@fontsource-variable/dm-sans';
+import PlotPage from './pages/PlotPage.jsx';
 import '@fontsource-variable/noto-sans-bengali';
 import './style.css';
 import './polish.css';
+import './appearance.css';
 
 import { FarmContext } from './context.js';
 import { t as translate } from './i18n.js';
@@ -26,7 +27,7 @@ import AdvisorPage from './pages/AdvisorPage.jsx';
 import { InfoPage, InventoryPage, ReportsPage, TasksPage } from './pages/WorkspacePages.jsx';
 
 const NAV = [
-  { label: 'Main', items: [['farm', Sprout], ['fields', Layers], ['map', Map], ['stores', Boxes]] },
+  { label: 'Main', items: [['farm', Sprout], ['fields', Layers], ['map', Map], ['plan', Leaf], ['stores', Boxes]] },
   { label: 'Agronomy', items: [['weather', CloudLightning], ['soil', Layers], ['growing', Leaf], ['scans', Camera], ['advisory', MessageSquareText]] },
   { label: 'Management', items: [['fuel', Tractor], ['markets', Store], ['tasks', ClipboardList], ['reports', BookOpen]] },
 ];
@@ -95,7 +96,7 @@ function Onboarding({ onComplete, locale, onLocaleChange }) {
         disabled={textBusy || voice.busy || voice.recording}
         onClick={event => submitText(event, en ? 'yes' : 'হ্যাঁ')}>
         <Check size={21} aria-hidden="true"/>
-        {textBusy ? '…' : (en ? 'Yes, remember my test data' : 'হ্যাঁ, নমুনা তথ্য মনে রাখুন')}
+        {textBusy ? '…' : (en ? 'Yes, remember my plot details' : 'হ্যাঁ, জমির তথ্য মনে রাখুন')}
       </button>}
       {typing && <form className="typed-consent" onSubmit={submitText}>
         <div><input autoFocus id="typed-consent" type="text" maxLength={40} value={consentText}
@@ -106,8 +107,7 @@ function Onboarding({ onComplete, locale, onLocaleChange }) {
           {textBusy ? '…' : translate(locale, 'consentAgree')}</button></div>
       </form>}
       {message && <p className="error-note" role="alert">{message}</p>}
-      <a className="sample-entry" href={'/?plot=east&lang=' + locale}><Map size={17} />{en ? 'See a sample field plan' : 'নমুনা জমির পরিকল্পনা দেখুন'}<ChevronRight size={16} /></a>
-      <small>{en ? 'Test data only. You can erase it anytime.' : 'শুধু নমুনা তথ্য দিন। যেকোনো সময় মুছতে পারবেন।'}</small>
+      <small>{en ? 'Use non-sensitive details. Erase them anytime in Settings.' : 'ব্যক্তিগত তথ্য দেবেন না। সেটিংস থেকে তথ্য মুছতে পারবেন।'}</small>
     </section>
   </main>;
 }
@@ -121,7 +121,7 @@ function MemoryPanel({ data, onClose, locale, speak }) {
     : locale === 'bn' ? 'এখনও কিছু মনে রাখা হয়নি।' : 'Nothing has been remembered yet.');
   return <div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="memory-title">
-      <header className="sheet-head"><div><p className="eyebrow">{translate(locale,'memory')}</p><h2 id="memory-title">{translate(locale,'landMemory')}</h2></div>
+      <header className="sheet-head"><div><h2 id="memory-title">{locale==='bn'?'আমার তথ্য':'My data'}</h2></div>
         <IconButton icon={X} label={translate(locale,'close')} onClick={onClose} /></header>
       <button className="listen-memory" disabled={!data} type="button" onClick={() => speak(narration, locale)}><Volume2 size={19} />{translate(locale,'hear')}</button>
       {data?.error && <p className="form-error" role="alert">{data.error}</p>}
@@ -204,7 +204,14 @@ function TelegramPanel({ onClose, speak, locale }) {
   </div>;
 }
 
-function FarmDetailsPanel({ profile, locale, onSave, onClose }) {
+function FarmDetailsPanel({ profile, locale, onSave, onClose, changeLocale, autoSpeak, toggleAutoSpeak, openPrivacy }) {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
+  const bn = locale === 'bn';
+  function appearance(value) {
+    setTheme(value);
+    document.documentElement.dataset.theme = value;
+    localStorage.setItem('sathi-theme', value);
+  }
   const [form, setForm] = useState({
     areaValue: profile?.area_value ?? '', areaUnit: profile?.area_unit || 'acre',
     areaWords: profile?.area_words || '', language: locale,
@@ -222,10 +229,22 @@ function FarmDetailsPanel({ profile, locale, onSave, onClose }) {
     finally { setBusy(false); }
   }
   return <div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="farm-details-title">
-      <header className="sheet-head"><div><p className="eyebrow">{translate(locale,'farm')}</p><h2 id="farm-details-title">{translate(locale,'farmDetails')}</h2></div>
+    <section className="sheet preferences" role="dialog" aria-modal="true" aria-labelledby="farm-details-title">
+      <header className="sheet-head"><div><h2 id="farm-details-title">{bn?'সেটিংস':'Settings'}</h2></div>
         <IconButton icon={X} label={translate(locale,'close')} onClick={onClose} /></header>
+      <section className="preference-list">
+        <div><strong>{bn?'ভাষা':'Language'}</strong><LanguageSwitch locale={locale} onChange={changeLocale}/></div>
+        <div><strong>{bn?'ডার্ক মোড':'Dark mode'}</strong>
+          <button type="button" className="pref-switch" role="switch" aria-checked={theme==='dark'} aria-label={bn?'ডার্ক মোড':'Dark mode'}
+            onClick={()=>appearance(theme==='dark'?'light':'dark')}><span/></button></div>
+        <div><strong>{bn?'উত্তর পড়ে শোনান':'Read replies aloud'}</strong>
+          <button type="button" className="pref-switch" role="switch" aria-checked={autoSpeak} aria-label={bn?'উত্তর পড়ে শোনান':'Read replies aloud'}
+            onClick={toggleAutoSpeak}><span/></button></div>
+        <div><strong>{bn?'গোপনীয়তা':'Privacy'}</strong><button type="button" className="text-link" onClick={openPrivacy}>
+          {bn?'তথ্য দেখুন বা মুছুন':'View or erase my data'}<ChevronRight size={17}/></button></div>
+      </section>
       <form className="workspace-form" onSubmit={submit}>
+        <h3>{bn?'খামার ও এআই':'Farm & AI'}</h3>
         <label>{translate(locale,'area')}<div className="inline-fields">
           <input type="number" min="0.01" max="100000" step="any" value={form.areaValue}
             onChange={(event) => setForm({ ...form, areaValue: event.target.value })} />
@@ -251,7 +270,7 @@ function FarmDetailsPanel({ profile, locale, onSave, onClose }) {
 function App() {
   const [state, setState] = useState(null);
   const [locale, setLocale] = useState(() => localStorage.getItem('sathi-language') || 'bn');
-  const [page, setPage] = useState('farm');
+  const [page, setPage] = useState(() => new URLSearchParams(location.search).get('view') === 'plan' ? 'plan' : 'farm');
   const [sidebar, setSidebar] = useState(false);
   const [farmProfile, setFarmProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -565,7 +584,7 @@ function App() {
     <section className="reconnect">
       <h1>{locale === 'en' ? 'Reconnecting…' : 'আবার সংযোগ করছি…'}</h1>
       <p role="alert">{loadError === 'origin_offline'
-        ? (locale === 'en' ? 'The demo server is offline. This page will retry automatically.' : 'ডেমো সার্ভার এখন বন্ধ। একটু পরেই আবার চেষ্টা করব।')
+        ? (locale === 'en' ? 'The server is offline. This page will retry automatically.' : 'সার্ভার এখন বন্ধ। একটু পরেই আবার চেষ্টা করব।')
         : (locale === 'en' ? 'We could not load your farm. We will try again automatically.' : 'জমির খাতা খুলতে পারিনি। একটু পরেই আবার চেষ্টা করব।')}</p>
       <button className="primary-button" onClick={refresh}>{t('retry')}</button>
     </section>
@@ -585,13 +604,14 @@ function App() {
     chat, chatBusy, sendChat, sendAction, autoSpeak, toggleAutoSpeak,
     farmProfile, geo, refreshGeo, soilCards, refreshSoil, scans, refreshScans,
     tasks, refreshTasks, callLog, setPage, setProfileOpen, setNewProfile,
-    openMemory: loadMemory, openLog: () => setModal('log'),
+    openSettings: () => setModal('farm-details'), openLog: () => setModal('log'),
   };
 
   let content;
   if (page === 'farm') content = <FarmPage />;
   else if (page === 'fields') content = <FieldsPage onAdd={() => { setNewProfile(true); setProfileOpen(true); }} />;
   else if (page === 'map') content = <MapPage />;
+  else if (page === 'plan') content = <PlotPage />;
   else if (page === 'soil') content = <SoilPage />;
   else if (page === 'growing') content = <GrowingPage />;
   else if (page === 'fuel') content = <FuelPage />;
@@ -610,17 +630,12 @@ function App() {
         <div className="topbar-left">
           <IconButton icon={Menu} label={t('menu')} onClick={() => setSidebar((old) => !old)} />
           <Brand locale={locale} />
-          <button className="farm-chip" type="button" onClick={() => setModal('farm-details')}>
-            <Sprout size={16} /><span>{farmProfile?.area_words || (farmProfile?.area_value
-              ? `${farmProfile.area_value} ${farmProfile.area_unit}` : (locale === 'bn' ? 'জমি যোগ করুন' : 'Add a farm'))}</span>
-          </button>
         </div>
-        <nav className="top-actions" aria-label={t('memory')}>
+        <nav className="top-actions" aria-label={locale==='bn'?'পছন্দ':'Preferences'}>
           <LanguageSwitch locale={locale} onChange={changeLocale} />
-          <IconButton icon={BookOpen} label={t('memory')} onClick={loadMemory} />
           <IconButton icon={AudioLines} label={t('memoryActivity')} onClick={() => setModal('log')} />
           {location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? <IconButton icon={Send} label={t('connectTelegram')} onClick={() => setModal('telegram')} /> : null}
-          <IconButton icon={Settings} label={t('farmDetails')} onClick={() => setModal('farm-details')} />
+          <IconButton icon={Settings} label={locale==='bn'?'সেটিংস':'Settings'} onClick={() => setModal('farm-details')} />
         </nav>
       </header>
       <div className="body-layout">
@@ -634,7 +649,6 @@ function App() {
               <Icon size={18} aria-hidden="true" /><span>{t(key)}</span>
             </button>)}
           </div>)}
-          <div className="sidebar-foot"><span className="test-badge"><span />{t('testData')}</span></div>
         </aside>
         <div className="content-area"><React.Suspense fallback={<p role="status">{t('loading')}</p>}>
           {content}
@@ -644,7 +658,7 @@ function App() {
 
     {profileOpen && <ProfileForm field={state.field} isNew={newProfile} onSave={saveProfile} speak={speak}
       locale={locale} onClose={() => { setProfileOpen(false); setNewProfile(false); }} />}
-    {modal === 'farm-details' && <FarmDetailsPanel profile={farmProfile} locale={locale} onSave={saveFarmDetails} onClose={() => setModal('')} />}
+    {modal === 'farm-details' && <FarmDetailsPanel key={farmProfile ? "ready":"loading"} profile={farmProfile} changeLocale={changeLocale} openPrivacy={loadMemory} autoSpeak={autoSpeak} toggleAutoSpeak={toggleAutoSpeak} locale={locale} onSave={saveFarmDetails} onClose={() => setModal('')} />}
     {modal === 'memory' && <MemoryPanel data={memory} onClose={() => setModal('')} locale={locale} speak={speak} />}
     {modal === 'log' && <LogPanel calls={callLog} onClose={() => setModal('')} locale={locale} />}
     {modal === 'telegram' && <TelegramPanel onClose={() => setModal('')} speak={speak} locale={locale} />}
@@ -652,8 +666,5 @@ function App() {
   </FarmContext.Provider>;
 }
 
-const sample = new URLSearchParams(location.search).get('plot') === 'east';
-const FieldPlan = React.lazy(() => import('./pages/FieldPlan.jsx'));
-createRoot(document.getElementById('root')).render(sample
-  ? <React.Suspense fallback={<p role="status">ফসল সাথী · Foshole Sathi</p>}><FieldPlan /></React.Suspense>
-  : <App />);
+document.documentElement.dataset.theme = localStorage.getItem('sathi-theme') === 'dark' ? 'dark' : 'light';
+createRoot(document.getElementById('root')).render(<App />);

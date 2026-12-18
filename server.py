@@ -32,6 +32,7 @@ from src.server.disease import advice as scan_advice, prepare as prepare_scan, s
 from src.server.diary import inspect, report_stage, sentence, turn
 from src.server.farm_store import FarmStore
 from src.server.fuel import plan
+from src.server.mandi import CROPS, trade
 from src.server.plot_tools import (conditions, enriched_context, growing_info, local_answer,
                                    owned_slot, saved_plan, summary)
 from src.server.language import done
@@ -906,7 +907,7 @@ async def _telegram_photo(message, sender, token):
     return await asyncio.to_thread(_telegram_scan, uid, data)
 
 
-async def run_agent(uid, question, language):
+async def run_agent(uid, question, language, *, plan_slot=None, revision=None):
     """Answer one question with the agent tools over this farmer's own records."""
     if not isinstance(question, str) or not question.strip() or len(question) > 1200 or language not in ("en", "bn"):
         raise Problem("question")
@@ -970,11 +971,18 @@ async def run_agent(uid, question, language):
             state = inspect(current, publish, cue=question, include_briefing=True)
             active = next((f for f in state["fields"] if f["slot"] == current.active), None)
             named = [f for f in state["fields"] if f["name"].casefold() in question.casefold()]
-            if len(named) == 1:
-                active = named[0]
-            plot = active["name"] if active else "the farmer's farm"
-            note = sentence(current.day.isoformat(), question, plot)
-            remember(uid, note, record="question-" + uuid.uuid5(uuid.NAMESPACE_URL, note).hex, publish=publish)
+            if plan_slot is not None:
+                owned_slot(current, plan_slot)
+                point = farms.geometry(uid).get(plan_slot)
+                if not point or point["updatedAt"] != revision:
+                    raise Problem("map_changed", 409)
+                active = next(f for f in state["fields"] if f["slot"] == plan_slot)
+            else:
+                if len(named) == 1:
+                    active = named[0]
+                plot = active["name"] if active else "the farmer's farm"
+                note = sentence(current.day.isoformat(), question, plot)
+                remember(uid, note, record="question-" + uuid.uuid5(uuid.NAMESPACE_URL, note).hex, publish=publish)
         return {
             "gemini_allowed": bool(farms.profile(uid)["gemini_allowed"]),
             "active_plot": active, "soil": farms.soil(uid, active["slot"]) if active else None,
@@ -985,11 +993,23 @@ async def run_agent(uid, question, language):
 
     tools = build_tools()
     context = await asyncio.to_thread(prepare_context)
+    if plan_slot is not None:
+        if not context["gemini_allowed"]:
+            raise Problem("gemini_consent", 403)
+        # Automated prompts describe only this field. Never record them as farmer statements.
+        context["plots"] = [context["active_plot"]]
+        context.pop("recent_notes", None)
     await enriched_context(farms, uid, question, context)
     exact = local_answer(question, language, context)
     if exact:
         return exact
+    if plan_slot is not None:
+        tools = {key: tools[key] for key in ("refresh_briefing", "recall_memory")}
     answer = await agent_answer(question, language, context, tools)
+    if plan_slot is not None:
+        if farms.geometry(uid).get(plan_slot, {}).get("updatedAt") != revision:
+            raise Problem("map_changed", 409)
+        answer["slot"] = plan_slot
     return answer
 
 
@@ -1453,6 +1473,13 @@ async def agent(request: Request, payload: dict):
     question = payload.get("question") if isinstance(payload, dict) else None
     language = payload.get("language", "bn") if isinstance(payload, dict) else "bn"
     uid = account_from(request).uid
+    if isinstance(payload, dict) and payload.get("purpose") == "plot_plan":
+        if type(payload.get("slot")) is not int:
+            raise Problem("field")
+        cue = ("What should I grow next on the selected plot? Give one cautious, timed step for this crop "
+               "or a small next-season trial using the soil, weather and West Bengal market reports. "
+               "If unsuitable or uncertain, explain the main constraint. No orders are implied by prices.")
+        return await run_agent(uid, cue, language, plan_slot=payload["slot"], revision=payload.get("revision"))
     return await run_agent(uid, question, language)
 
 
@@ -1484,8 +1511,15 @@ def post_fuel(request: Request, payload: dict):
 
 
 @app.get("/api/markets")
-async def get_markets(request: Request, slot: int):
+async def get_markets(request: Request, slot: int, prices: bool = False, commodity: str = ""):
     from src.server.markets import nearby
+    if prices:
+        if commodity and commodity not in CROPS:
+            raise Problem("commodity")
+        field, point, _ = await asyncio.to_thread(_grow_inputs, request, slot)
+        if not point:
+            raise Problem("map_required", 409)
+        return await trade(point, field["crop"], commodity)
     uid, point = await asyncio.to_thread(_plot_input, request, slot)
     result = await nearby(point["centerLat"], point["centerLon"]) if point else {"markets": []}
     return {**result, "reports": farms.plot_records(uid, slot, "market")}
@@ -1510,9 +1544,26 @@ def _grow_inputs(request, slot):
 
 
 @app.get("/api/growing")
-async def get_growing(request: Request, slot: int):
+async def get_growing(request: Request, slot: int, overview: bool = False):
     field, point, card = await asyncio.to_thread(_grow_inputs, request, slot)
-    return await growing_info(field, point, card, await conditions(point))
+    if not overview:
+        return await growing_info(field, point, card, await conditions(point))
+    if not point:
+        raise Problem("map_required", 409)
+    from src.server.markets import nearby
+    uid = account_from(request).uid
+    weather, soil, market, places = await asyncio.gather(
+        conditions(point), growing_info(field, point, card, None), trade(point, field["crop"]),
+        nearby(point["centerLat"], point["centerLon"]))
+    if weather:
+        from src.server.growing import _plan
+        soil.update(_plan(field, card or {}, weather, soil.get("estimate")))
+    if farms.geometry(uid).get(slot) != point:
+        raise Problem("map_changed", 409)
+    return {"slot": slot, "revision": point["updatedAt"], "crop": field["crop"], "area": point["areaHa"],
+            "weather": weather, "soil": soil, "trade": market, "markets": places["markets"][:3],
+            "reports": farms.plot_records(uid, slot, "market")[:3],
+            "fuel": saved_plan(farms, uid, slot, point), "gemini": bool(farms.profile(uid)["gemini_allowed"])}
 
 
 @app.get("/api/weather")

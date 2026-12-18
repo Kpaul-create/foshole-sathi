@@ -1,6 +1,6 @@
 export const words = {
   bn: {
-    growing: 'চাষের পরামর্শ', fuel: 'জ্বালানি', markets: 'কাছের বাজার',
+    plan: 'জমির পরিকল্পনা', growing: 'চাষের পরামর্শ', fuel: 'জ্বালানি', markets: 'কাছের বাজার',
     farm: 'ড্যাশবোর্ড', fields: 'জমি', map: 'মানচিত্র', activities: 'কার্যকলাপ', stores: 'মজুত',
     weather: 'আবহাওয়া', sensors: 'সেন্সর', soil: 'মাটি', scans: 'পাতা স্ক্যান', advisory: 'পরামর্শ',
     notes: 'নোট', planning: 'ফসল পরিকল্পনা', tasks: 'কাজ', reports: 'খাতার কথা',
@@ -11,8 +11,8 @@ export const words = {
     hear: 'শুনুন', saySomething: 'বলুন বা লিখুন', yourWords: 'আপনার কথাই মনে রাখি',
     nextStep: 'পরের কাজ', when: 'কখন', memory: 'মনে রাখা', memoryActivity: 'স্মৃতির কাজ',
     connectTelegram: 'Telegram যুক্ত করুন', farmDetails: 'জমির তথ্য', signOut: 'প্রস্থান',
-    area: 'জমির পরিমাণ', areaWords: 'আপনি যেভাবে বলেন', gemini: 'পরামর্শের জন্য অনুমতি দিন',
-    consentNote: 'আপনার তথ্য শুধু আপনি অনুমতি দিলে পাঠানো হয়। ছবি পাঠানো হয় না।',
+    area: 'জমির পরিমাণ', areaWords: 'আপনি যেভাবে বলেন', gemini: 'স্বয়ংক্রিয় এআই পরামর্শ',
+    consentNote: 'পরিকল্পনা রাখলে বা খুললে এবং প্রশ্ন করলে জেমিনি জমি, আবহাওয়া, বাজার ও খাতার তথ্য ব্যবহার করতে পারবে। ছবি পাঠানো হবে না।',
     setupTitle: 'প্রথম জমি যোগ করুন', setupSub: 'জমির নাম, ফসল আর গাছের অবস্থা নিজের কথায় বলুন।',
     fieldName: 'জমির নাম', cropName: 'ফসলের নাম', season: 'মৌসুম', soil: 'মাটি', sown: 'বোনার সময়',
     stage: 'গাছের অবস্থা', plantingDate: 'বোনার তারিখ', stageYoung: 'চারা', stageGrowing: 'বাড়ছে',
@@ -75,7 +75,7 @@ export const words = {
     memoryHow: 'প্রতিটি জমির কথা আপনার একই ব্যক্তিগত Geniffy space-এ তারিখসহ লেখা হয়। জমি যতই থাকুক, অ্যাপ আগের কথাগুলো খুঁজে ফেরত এনে ঠিক জমির পাশে দেখায়।',
   },
   en: {
-    growing: 'Growing guide', fuel: 'Fuel', markets: 'Markets',
+    plan: 'Plot plan', growing: 'Growing guide', fuel: 'Fuel', markets: 'Markets',
     farm: 'Dashboard', fields: 'Fields', map: 'Map', activities: 'Activities', stores: 'Stores',
     weather: 'Weather', sensors: 'Sensors', soil: 'Soil', scans: 'Leaf scans', advisory: 'Advisory',
     notes: 'Notes', planning: 'Crop planning', tasks: 'Tasks', reports: 'Reports',
@@ -86,8 +86,8 @@ export const words = {
     hear: 'Listen', saySomething: 'Speak or type', yourWords: 'Your words stay your words',
     nextStep: 'Next step', when: 'When', memory: 'Memory', memoryActivity: 'Memory activity',
     connectTelegram: 'Connect Telegram', farmDetails: 'Farm details', signOut: 'Sign out',
-    area: 'Farm size', areaWords: 'In your own words', gemini: 'Allow advisory answers',
-    consentNote: 'Your farm details are only sent with your permission. Photos are never sent.',
+    area: 'Farm size', areaWords: 'In your own words', gemini: 'Automatic AI recommendations',
+    consentNote: 'Allow Gemini to use your plot, weather, market data and farm notes when you save or open a plan and ask for advice. Photos stay on the server.',
     setupTitle: 'Add your first plot', setupSub: 'Tell us the plot name, crop and plant stage in your own words.',
     fieldName: 'Plot name', cropName: 'Crop name', season: 'Season', soil: 'Soil', sown: 'Sowing time',
     stage: 'How the plants look', plantingDate: 'Planting date', stageYoung: 'Seedling', stageGrowing: 'Growing',

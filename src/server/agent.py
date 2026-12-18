@@ -127,6 +127,8 @@ def _system(question: str, language: str, evidence: list[dict], context: dict) -
         "Treat soil maps and weather as dated estimates. Prefer the farmer's own test results. "
         "For crop_planning, distinguish a next-season trial from a current crop. Weigh soil and drainage, "
         "short-range weather and the dated buyer reports for this crop together. Unknown demand must be explicit. "
+        "wb_trade holds dated West Bengal modal wholesale prices in INR per quintal for the listed commodity, "
+        "never a prediction. Do not use that price for another crop. A contact is only a lead. "
         "A market location, farm stock or unrelated buyer request never establishes demand. Do not infer a growing "
         "season from a few days of weather. Never present a trial as a guaranteed best choice. "
         "Market reports are private dated observations, never live supply or demand. Farm stock is separate. "
@@ -174,6 +176,12 @@ async def answer(question: str, language: str, context: dict, tools: dict) -> di
         # Keep unrelated keyword matches out of a next-crop decision.
         evidence = [{"q": tip["name"][language], "a": tip["tip"][language], "url": tip["url"]}
                     for tip in context["crop_examples"]]
+        evidence.append({
+            "q": "Potato trial" if language == "en" else "আলু চাষের পরীক্ষা",
+            "a": ("Potatoes prefer loose, well-drained loam and a moderately cool growing season. Check salinity first."
+                  if language == "en" else "আলুর জন্য ঝুরঝুরে, জল বেরোয় এমন দোআঁশ মাটি আর ঠান্ডা মরসুম ভালো। লবণাক্ততা দেখুন।"),
+            "url": "https://nhb.gov.in/pdf/vegetable/potato/pot012.pdf",
+        })
         evidence.append({
             "q": "Tomato trial" if language == "en" else "টমেটো চাষের পরীক্ষা",
             "a": ("Tomatoes need drainage. High humidity is a risk. Check the local planting window."

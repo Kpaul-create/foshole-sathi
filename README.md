@@ -6,11 +6,15 @@ Studio1 Buildathon 2026 · PS-04 · Team Android (solo) · [@kpaul-create](https
 
 ![Foshole Sathi dashboard](docs/dashboard.png)
 
-## East field walkthrough
+## Automatic plot plans
 
-[See the bilingual sample report](https://fsathi.pages.dev/?plot=east&lang=en). This public example uses a traced 0.1274 ha field, a synthetic dhan profile, a dated Open-Meteo reading, a SoilGrids prediction and a Gemini answer from a temporary Geniffy account. The temporary account was erased. The report is a snapshot. The farmer's live Advisory page uses the selected plot and its own dated buyer reports. Use the new crop question with Gemini enabled to combine them.
+Save a boundary in Map to open [Plot plan](https://fsathi.pages.dev/?view=plan). Switch plots to see each field's area, weather, soil estimate, tractor fuel, market reports and contacts. For automatic Gemini advice, enable **Automatic AI recommendations** in Settings and save. The adviser recalls the selected plot through Geniffy. Generated questions and advice stay out of farmer memory.
 
-The Fuel planner has a separate preview for ploughing and optional mechanical seeding on mapped fields. The defaults are [historical UK benchmarks in Teagasc Table 1](https://teagasc.ie/wp-content/uploads/media/website/publications/2008/National-Tillage-Conference-2008.pdf#page=34). Replace them with measured litres per hectare. Neither defaults nor previews enter memory. Markets lists public South 24 Parganas trade contacts. Phone numbers may change. Published prices and directory entries do not establish buyer demand.
+[West Bengal prices](src/server/mandi.py) use dated AGMARKNET reports via [Voice of Village](https://www.voiceofvillage.com/mandi/west-bengal). Check the selected commodity, unit, market and date before comparing. Common names such as dhan and alu select a commodity without changing the farmer's words. Prices are cached for 45 minutes. Reports older than 14 days are excluded. Distance uses district reference points. A listed price does not confirm a buyer, stock or an order.
+
+Public leads include [Santi Rice Group](https://www.santiricegroup.com/contact), [Root Valley Farms](https://www.rootvalleyfarms.in/) and [A Ansari Traders](https://aansaritraders.co.in/). Call before travelling to confirm crop, quantity, grade, price and collection.
+
+Ploughing and optional mechanical seeding estimates use 21 and 4 litres per hectare respectively from [historical UK benchmarks in Teagasc Table 1](https://teagasc.ie/wp-content/uploads/media/website/publications/2008/National-Tillage-Conference-2008.pdf#page=34). Replace them with local measurements in Fuel.
 
 ## Try the save and return demo
 
@@ -19,7 +23,7 @@ Use invented details only. Choose বাংলা or English. Tap Listen, then s
 1. In Map, choose a plot. Enter a test location such as `22.43, 88.51`, press Go to point, then draw three or more corners. Drag corners to adjust and save. Switch plots or reload to see the saved outline.
 2. In Dashboard report “white spots on leaves”. Confirm only what was done. Advance the demo clock ten days. Reopen the page and answer the plot-specific question with your voice or a thumb. The advisory step asks for professional confirmation before treatment.
 3. Use Weather, Growing guide, Fuel or Markets for the selected plot. Compare two vehicle measurements for the same field task. Check the consent box to save a measurement. In Advisory try “How much fuel will I need?” or “Which markets are nearby?”.
-4. Open Farm memory to hear the current context, inspect the Geniffy activity log, or delete the entire test identity with Forget me.
+4. Use Settings → Privacy to review or erase saved data. The waveform opens the Geniffy activity log.
 
 The [memory module](src/memory/memory.py) calls Geniffy with a server-issued space. [Diary](src/server/diary.py) preserves original words and dated outcomes. [Plot tools](src/server/plot_tools.py) combine measurements and location context for the [adviser](src/server/agent.py). Only the farmer's submissions go into memory. The generated answers and estimates do not.
 
@@ -72,7 +76,7 @@ py -3.12 -m venv .venv
 if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 ```
 
-Put your Geniffy key in `.env` as `GENIFFY_API_KEY=...`; do not commit `.env`. To enable Gemini suggestions, set `GEMINI_API_KEY=...` and optionally `GEMINI_MODEL=gemini-2.5-flash`. Farmers must separately enable Gemini in Farm details. Download and verify the pinned speech and image models once:
+Put your Geniffy key in `.env` as `GENIFFY_API_KEY=...`; do not commit `.env`. To enable Gemini suggestions, set `GEMINI_API_KEY=...` and optionally `GEMINI_MODEL=gemini-2.5-flash`. Farmers must separately enable Gemini in Settings. Download and verify the pinned speech and image models once:
 
 ```powershell
 npm run models

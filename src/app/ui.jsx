@@ -19,7 +19,7 @@ export function LanguageSwitch({ locale, onChange }) {
 
 export function Brand({ locale = 'bn', compact = false }) {
   return <a className="brand" href="/" aria-label="Foshole Sathi">
-    <span className="brand-mark"><Sprout size={22} strokeWidth={2.3} /></span>
+    <span className="brand-mark"><img alt="" width="40" height="40" src="/favicon.svg"/></span>
     {!compact && <span>{locale === 'bn' ? 'ফসল সাথী' : 'Foshole Sathi'}</span>}
   </a>;
 }

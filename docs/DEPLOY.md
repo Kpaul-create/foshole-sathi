@@ -28,6 +28,10 @@ To start an already registered, stopped task, use `Start-ScheduledTask -TaskName
 
 ## Test data and external services
 
-The demo uses real Geniffy calls. Never enter identifying information or real private boundaries. A saved boundary and farmer-confirmed notes go to Geniffy. The selected location is used for weather, map tiles and soil layers. Market ranking is computed locally. Audio playback uses Edge TTS. If you enable Gemini in Farm details, the adviser may receive farm notes, the selected plot context, tool responses and the question. Inferences, weather estimates and generated advice are kept separate from farmer memories.
+The demo uses real Geniffy calls. Never enter identifying information or real private boundaries. A saved boundary and farmer-confirmed notes go to Geniffy. The selected location is used for weather, map tiles and soil layers. Market ranking is computed locally. Audio playback uses Edge TTS. If you enable Gemini in Settings, the adviser may receive farm notes, the selected plot context, tool responses and the question. Inferences, weather estimates and generated advice are kept separate from farmer memories.
 
 The public demo accepts small photos under 5.9 MB. The local server accepts up to 32 MB. Market locations are a limited directory. Only the current farmer can see their dated reports. A market listing cannot establish stock, price, demand or whether anyone is buying today.
+
+## Verify automatic plans
+
+Run `python -m pytest -q -s tests/live_plans.py` against the public site. This uses real services, creates a temporary identity with two plots, revises a boundary, checks crop-specific prices and contacts, tests AI permission and asks about one plot while the other is selected. It calls Forget me on exit. Keep the Windows connector online throughout the check.

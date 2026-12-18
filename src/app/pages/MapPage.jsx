@@ -1,3 +1,4 @@
+import { LivePlan } from './PlotPage.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -42,14 +43,23 @@ export default function MapPage() {
   const current = geo?.[slot];
   const field = fields.find((item) => item.slot === slot);
   const en = locale === 'en';
+  const [draft, setDraft] = useState(null);
+  const isDrawing = draft !== null;
+  const planNode = useRef(null);
+  const afterSave = useRef(false);
+  useEffect(() => {
+    if (current && afterSave.current && !isDrawing) {
+      afterSave.current = false;
+      planNode.current?.scrollIntoView({block:'start'});
+    }
+  }, [current, isDrawing]);
   const node = useRef(null);
   const map = useRef(null);
   const tile = useRef(null);
   const shapes = useRef(null);
   const draftLayer = useRef(null);
   const coords = useRef(null);
-  const [draft, setDraft] = useState(null);
-  const isDrawing = draft !== null;
+
   const [busy, setBusy] = useState(false);
   const [location, setLocation] = useState('');
   const [locating, setLocating] = useState(false);
@@ -190,9 +200,10 @@ export default function MapPage() {
     setBusy(true);
     try {
       await api(`/api/geo/${slot}`, { method: 'PUT', body: JSON.stringify({ geometry: draft }) });
+      await refreshGeo();
+      afterSave.current = true;
       setDraft(null);
       setEditingSlot(null);
-      await refreshGeo();
       setNotice(t(locale, 'boundarySaved'));
     } catch {
       setNotice(t(locale, 'sendError'));
@@ -279,6 +290,7 @@ export default function MapPage() {
           <button type="button" className="map-tool primary" disabled={busy} onClick={() => {
             setNotice(''); map.current?.closePopup(); setEditingSlot(slot); setDraft([]);
           }}><Pencil size={16} />{t(locale, 'startDraw')}</button>
+          {current && <button type="button" className="map-tool" onClick={()=>planNode.current?.scrollIntoView({block:'start'})}>{t(locale,'plan')} ↓</button>}
           {current && <button type="button" className="map-tool" disabled={busy} onClick={() => choosePlot(slot, true)}>
             <Pencil size={16} />{t(locale, 'editBoundary')}</button>}
           <span className="map-tool-hint">{current ? `${current.areaHa} ha` : t(locale, 'noBoundary')}</span>
@@ -305,6 +317,9 @@ export default function MapPage() {
       </div>}
       <div className="map-coords" ref={coords} />
     </div>
+    {field && current && !isDrawing && <div ref={planNode} className="plan-target">
+      <LivePlan key={slot} field={field} boundary={current}/>
+    </div>}
     {current && !isDrawing && <div className="map-links">
       {['weather','growing','fuel','markets'].map(page => <button className="secondary-button" key={page}
         type="button" onClick={() => setPage(page)}>{t(locale,page)}</button>)}

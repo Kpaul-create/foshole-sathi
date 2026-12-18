@@ -1,0 +1,113 @@
+:root {
+  --type: "Times New Roman", Times, "Noto Sans Bengali Variable", serif;
+  --forest:#235b44; --forest-dark:#103d30;
+  font-family:var(--type);
+}
+body,.app-shell,.dashboard-title h2,.onboard-content h1,.leaflet-container,.map-coords,button,input,select,textarea {font-family:var(--type)}
+.app-shell .topbar,.east>header {background:linear-gradient(108deg,#062c23,#0c4334 70%,#0b362b);border:0;box-shadow:0 2px 12px #0e311c18}
+.topbar .brand,.east .brand,.welcome .brand {font-size:25px;font-weight:600;letter-spacing:-.035em;gap:11px}
+.topbar .brand-mark,.welcome .brand-mark,.east .brand-mark{display:grid;place-items:center;background:transparent;border-radius:0;width:42px;height:42px}
+.brand-mark img {width:100%;height:100%;display:block}
+.topbar .brand-mark img,.east .brand-mark img{border:1px solid #ffffff30;border-radius:15px}
+.topbar .top-actions{gap:12px}
+.topbar .language-switch,.preferences .language-switch{border-radius:28px;padding:3px;border:1px solid #ffffff25}
+.topbar .language-switch button,.preferences .language-switch button{border-radius:22px;font-size:14px;padding:5px 14px}
+.topbar .language-switch button.active{background:#edf6dc;color:#0b3e30}
+.topbar .top-actions .icon-button{background:#ffffff0e;border-radius:50%;border:1px solid #ffffff22}
+.topbar .top-actions .icon-button:hover{background:#ffffff26}
+.sidebar .nav-group button{font-size:16px;min-height:42px;font-weight:500}
+.sidebar .nav-group button.active{background:#164b38;color:white;box-shadow:0 4px 12px #0d493119}
+.sidebar .nav-label{font-size:11px;letter-spacing:.13em;color:#58715f}
+.app-shell .workspace-heading h1,.app-shell .workspace-heading h2{font-size:clamp(27px,3vw,35px);letter-spacing:-.035em;font-weight:600}
+.app-shell :is(.workspace-heading-copy p,.chat-answer,.msg-body p,.info-panel p,.workspace-empty p,.plan-box p,.form-error,.card-title,.workspace-form label){font-size:16px}
+.app-shell :is(.primary-button,.secondary-button,.listen-button,.map-tool,.header-select){font-size:15px}
+.preferences .sheet-head h2{font-size:31px}
+.preference-list{margin-top:12px}
+.preference-list>div,.wb-trade header,.quote-list>div,.contact-list>div,.plan-identity{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.preference-list>div{min-height:59px;border-bottom:1px solid var(--line);padding:7px 0}
+.preference-list .text-link{margin:0;font-size:15px}
+.preferences .language-switch{background:#edf3ec}
+.preferences .language-switch button{color:#1c4934}
+.preferences .language-switch button.active{background:#194c39;color:white}
+.preferences .workspace-form h3{font-size:21px;margin:20px 0 2px}
+.preferences .workspace-form label{font-size:15px}
+.preferences .consent-check small{display:block;font-size:14px;line-height:1.5}
+.pref-switch{width:48px;height:28px;border:0;border-radius:18px;padding:4px;background:#abb9b0;cursor:pointer}
+.pref-switch span{display:block;background:white;width:20px;height:20px;border-radius:50%;box-shadow:0 1px 5px #0002}
+.pref-switch[aria-checked=true]{background:#2a805d}
+.pref-switch[aria-checked=true] span{margin-left:20px}
+.plan-target{scroll-margin-top:14px}
+.live-plan{display:grid;gap:16px;margin:18px 0;overflow-wrap:anywhere}
+.live-plan>*{min-width:0}
+.plan-identity h2{margin:0;font-size:26px}
+.plan-identity span{color:var(--muted)}
+.live-step{padding:clamp(18px,2.3vw,29px);color:#fcfff7;background:linear-gradient(115deg,#113d30,#205942);border-radius:19px}
+.live-step>span,.live-step div,.live-step button,.dial{display:inline-flex;align-items:center;gap:8px}
+.live-step>span{font-weight:bold;color:#d2efaa}
+.live-step p{margin:10px 0 16px;font-size:clamp(19px,2vw,24px);line-height:1.4;max-width:72ch}
+.live-step div{display:flex;flex-wrap:wrap}
+.live-step small{display:block;font-size:15px;margin-bottom:12px}
+.live-step button,.dial{min-height:42px;padding:8px 15px;border:0;background:#ecf6da;color:#1c4933;border-radius:24px;cursor:pointer;font-weight:700;font-size:15px}
+.live-step a{color:#fff;font-size:14px}
+.live-grid{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.plan-stack{display:grid;gap:12px;min-width:0}
+.live-grid.lower{align-items:start}
+.live-grid .plan-box{padding:19px}
+.live-grid .plan-box small,.live-grid .plan-box a,.wb-trade a{font-size:15px}
+.wb-trade .dial{text-decoration:none;white-space:nowrap;background:#e4f3e5}
+.wb-trade h3{margin:9px 0 0;font-size:19px}
+.commodity-pick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.commodity-pick select{min-width:0;max-width:100%;padding:9px 12px;min-height:42px;border:1px solid #b7cebb;border-radius:10px;background:white;color:inherit}
+.quote-list>div,.contact-list>div{padding:10px 0;border-bottom:1px solid var(--line)}
+.quote-list small,.contact-list small{display:block;font-size:14px;margin-top:3px}
+.quote-list strong{font-size:19px}
+.markets-page .wb-trade{margin:16px 0}
+@media(max-width:1000px){.live-grid.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){
+  .live-grid{grid-template-columns:minmax(0,1fr)}
+  .app-shell .topbar{gap:6px;padding:0 12px}
+  .topbar .brand,.welcome .brand{font-size:20px;gap:6px}
+  .topbar .brand span:last-child{display:inline}
+  .topbar .brand-mark,.welcome .brand-mark{width:32px;height:32px}
+  .topbar .top-actions,.topbar-left{gap:4px}
+  .welcome .language-switch button{padding:5px 10px}
+}
+@media(max-width:360px){.topbar .brand-mark,.welcome .brand-mark{display:none}}
+:root[data-theme=dark] {
+  color-scheme:dark;--night:#0b1815;--panel:#132620;--raised:#1d352c;--ink:#ecf4e9;--sub:#b5cebf;
+  --paper:var(--panel);--line:#304a40;--muted:var(--sub);--forest:#36775a;--forest-dark:#1c503e;
+  background:var(--night);color:var(--ink)
+}
+[data-theme=dark] :is(body,.app-shell,.body-layout,.content-area,.loading-screen,.east,.chat-thread,.chat-stream){background:var(--night);color:var(--ink)}
+[data-theme=dark] :is(.sidebar,.sheet,.workspace-empty,.workspace-form,.field-card,.info-panel,.chat-main,.chat-panel,.side-card,.chat-composer,.chat-compose,.weather-day,.boundary-row,.plan-box,.grow-card,.market-list,.market-details,.fuel-form,.fuel-estimate,.task-row,.inventory-item,.map-toolbar,.stat-card,.scan-result,.scan-history-row,.report-row,.note-item,.report-action,.map-legend,.call-row,.consent-check,.profile-form,.workspace-grid>article,.reconnect,.chat-head,.spotlight-card,.chat-rail>section,.voice-card){background:var(--panel);border-color:var(--line);color:var(--ink);box-shadow:none}
+[data-theme=dark] :is(.app-shell,.sheet,.east,.reconnect) :is(h1,h2,h3,h4,strong,label,dt,dd,.map-tool-hint,.chat-answer,.field-label,.call-description,.memory-event,.card-title,.field-card-crop,.workspace-heading-copy,.weather-temp,.product-title){color:var(--ink)}
+[data-theme=dark] :is(.app-shell,.sheet,.east,.reconnect) :is(p,small,.nav-label,.msg-meta,.eyebrow,.memory-detail,.field-card-meta,.advice-muted,.empty-note,.sheet-help,.memory-context,.source-note,footer,.chat-evidence,.mic-caption,.map-legend-row,.map-legend-title,.chip,.field-card-stage){color:var(--sub)}
+[data-theme=dark] :is(.app-shell,.sheet,.east) :is(a:not(.leaflet-container a),.text-link,.field-speak,.topbar .brand,.job-line strong,.budget-total output){color:#bee7bb}
+[data-theme=dark] :is(.app-shell,.sheet,.east) :is(input:not([type=checkbox]),textarea,select){background:#0d1f19;border-color:#446355;color:var(--ink)}
+[data-theme=dark] :is(.app-shell,.sheet,.east) :is(input,textarea)::placeholder{color:#9eb8ac}
+[data-theme=dark] :is(.msg-body,.chat-bubble,.chat-suggestions button,.field-card-icon,.workspace-icon,.stage-chip,.stage-options button,.stage-options label,.chip,.agent-action,.workspace-form fieldset,.field-mic,.msg-tools button,.memory-icon,.listen-memory,.memory-context,.plan-extra summary,.grow-facts span,.lead-links a,.market-entry,.market-choices button,.budget-total,.wb-trade .dial,.map-mode-switch,.map-mode-switch button,.chat-welcome-icon,.weather-facts div,.weather-day,.secondary-button,.map-tool,.listen-button,.action-chip,.chat-head .chip,.profile-field button,.sidebar .language-switch,.sidebar .language-switch button,.preferences .language-switch,.preferences .language-switch button,.chat-evidence,.memory-how,.info-icon,.pair-code,.soil-reading,.field-card-status,.fuel-mapped,.fuel-saved,.market-consent,.fuel-consent){background:var(--raised);border-color:#385747;color:var(--ink)}
+[data-theme=dark] :is(.sidebar .nav-group button,.field-card-actions button,.map-links button,.btn-muted,.composer-icon,.chat-head .chip.toggle,.map-plot-select,.inline-fields label){color:var(--ink)}
+[data-theme=dark] :is(.sidebar .nav-group button:hover,.icon-button:hover,.secondary-button:hover,.map-tool:hover){background:#27463a}
+[data-theme=dark] :is(.sidebar .nav-group button.active,.stage-options button.active,.market-choices button[aria-pressed=true],.map-mode-switch button.active,.map-tool.primary,.chat-head .chip.toggle.on,.language-switch button.active,.primary-button,.chat-bubble.farmer,.msg.farmer .msg-body,.grow-card.grow-focus){background:#256345;color:#fff;border-color:#428466}
+[data-theme=dark] .welcome{background-color:#315247;background-blend-mode:multiply;color:#fff}
+[data-theme=dark] .welcome :is(.brand,.mic-caption){color:white}
+[data-theme=dark] .welcome .typed-consent{background:#1d352c;color:white}
+[data-theme=dark] .welcome .typed-consent input{background:#11261e;color:white}
+[data-theme=dark] :is(.app-shell,.sheet) :is(.form-error,.msg-offline,.error-note){color:#ffb7a7;background:#401f1b}
+[data-theme=dark] .leaflet-popup-content-wrapper :is(strong,dt,dd){color:#143b2c}
+
+.preference-list .text-link{width:auto;padding:7px 0;border:0}
+.preferences .workspace-form{margin-top:14px;padding:0;border:0;box-shadow:none}
+.preferences .workspace-form h3{margin:6px 0}
+.preferences .workspace-actions{position:sticky;bottom:-22px;background:var(--paper);padding:10px 0;z-index:1}
+[data-theme=dark] .msg.agent,[data-theme=dark] .weather-now,[data-theme=dark] .msg-avatar,[data-theme=dark] .weather-facts span{background:var(--raised);color:var(--ink);border-color:var(--line)}
+[data-theme=dark] .msg .msg-body,[data-theme=dark] .chat-main,[data-theme=dark] .chat-head{background:transparent}
+[data-theme=dark] .msg.farmer .msg-body{background:transparent}
+[data-theme=dark] :is(.workspace-form,.profile-form,.weather-now,.market-details) :is(span,legend){color:var(--ink)}
+[data-theme=dark] .app-shell .chat-composer textarea{background:transparent}
+[data-theme=dark] .sheet .workspace-actions{background:var(--paper)}
+[data-theme=dark] .app-shell .live-step p{color:white}
+[data-theme=dark] .app-shell .brand{color:#f6fff4}
+[data-theme=dark] .app-shell .live-step button{color:#153828}
+.app-shell .text-link{font-size:15px}
+.quote-list>div{display:grid;grid-template-columns:minmax(0,1fr) auto}

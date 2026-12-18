@@ -116,7 +116,10 @@ def _correct(mem, previous, sentence, publish):
     facts = [fact for fact in page.memories
              if fact.source is not None and fact.source.id == previous["source"]]
     if not facts:
-        raise RuntimeError("The previous field has no traceable learned fact to correct.")
+        # Geniffy can learn a coordinate-only source without extracting a fact.
+        # The new dated statement is still written below. Never correct a different source.
+        _log.warning("Learned source has no traceable fact. Recording the updated statement as a new source.")
+        return
     fact = max(facts, key=lambda f: len(f.text))
     _perform("remember · memories.correct", publish, mem.memories.correct, fact.id, sentence)
 
