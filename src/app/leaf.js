@@ -1,6 +1,7 @@
 // The original 38-class PlantVillage model runs only after a farmer requests a scan.
 // Check both downloaded binaries before any inference. The provider sees no photo.
 import * as ort from 'onnxruntime-web/wasm';
+import wasmLoader from '../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url';
 
 let session;
 async function checked(url, expected) {
@@ -14,9 +15,10 @@ async function checked(url, expected) {
 async function load() {
   const [binary, model] = await Promise.all([
     checked('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.wasm','71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4'),
-    checked('https://huggingface.co/onnx-community/mobilenet_v2_1.0_224-plant-disease-identification-ONNX/resolve/main/onnx/model_int8.onnx','40fa4e13b5e555c1a6f3819751400ad6f923a42cf932306042b8efb53eca20fc')
+    checked('https://huggingface.co/onnx-community/mobilenet_v2_1.0_224-plant-disease-identification-ONNX/resolve/95110a1ffcc188d1b5a36524d52e303e40c2403d/onnx/model.onnx','c209f96f0a87a265b0ff6765c2e84d48038a7d8b8692d7629445b4513c344eb7')
   ]);
   ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths={mjs:new URL(wasmLoader,location.href).href};
   ort.env.wasm.wasmBinary=binary;
   return ort.InferenceSession.create(model,{executionProviders:['wasm']});
 }

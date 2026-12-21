@@ -65,7 +65,7 @@ class Tickets(SQL):
         return type(value) is str and bool(self.execute(
             "DELETE FROM tickets WHERE id=? AND expires>? RETURNING id",(value,int(time.time()))))
 
-TABLES=("accounts","sessions","farm_profiles","farm_memory_sources","inventory","field_geometries",
+TABLES=("accounts","sessions","private_codes","farm_profiles","farm_memory_sources","inventory","field_geometries",
         "soil_profiles","agent_tasks","plot_records")
 
 def import_records(accounts, snapshot):

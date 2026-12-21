@@ -135,7 +135,7 @@ npm run test:live
 - Local sign-in uses a random, non-dialable test identity; the browser never chooses or submits a farmer ID.
 - Local SQLite stores session/account state, structured acreage, inventory, photo metadata, and the Geniffy source IDs that allow later profile/inventory edits to correct prior facts. Verbatim farmer statements live in that farmer's Geniffy space; Gemini replies are not written as memory.
 - Photo files and local inference models stay on the server. Gemini receives no image data, and the ImageNet classifier is an organizer, not a crop-health diagnostic.
-- The hosted UI runs on Cloudflare Pages. The Worker connects to a Windows Python service, which must be signed in, online and awake. See [deployment notes](docs/DEPLOY.md).
+- The hosted UI runs on Cloudflare Pages. A Python Worker handles requests with private SQLite storage in a Durable Object. The site can operate while the desktop is off. Create a private recovery code in Settings before signing out on a shared device. See [deployment notes](docs/DEPLOY.md).
 - The portrait and panorama artwork are optimized public assets; local inference models, `.env`, and account data are git-ignored.
 - The main mic is high-contrast and accessible; field details can be spoken, controls provide audio labels, and reduced-motion is respected.
 - The Spotlight Card treatment is based on [React Bits](https://reactbits.dev/components/spotlight-card) and is limited to the technical demo log.

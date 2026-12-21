@@ -77,7 +77,7 @@ export default function ScansPage() {
         </label>
         <label>{t(locale, 'optionalNote')}<input maxLength={300} disabled={busy} value={note}
           onChange={(event) => setNote(event.target.value)} /></label>
-        {state.deviceScans && <small>{locale==='en'?'First scan downloads about 14 MB. This device screens the leaf and saves a thumbnail with the result.':'প্রথমবার প্রায় ১৪ এমবি লাগবে। এই যন্ত্রে ছবি পরীক্ষা করে ছোট ছবি ও ফল রাখা হবে।'}</small>}
+        {state.deviceScans && <small>{locale==='en'?'First scan downloads about 21 MB. This device screens the leaf and saves a thumbnail with the result.':'প্রথমবার প্রায় ২১ এমবি লাগবে। এই যন্ত্রে ছবি পরীক্ষা করে ছোট ছবি ও ফল রাখা হবে।'}</small>}
         <button className="primary-button" type="submit" disabled={!file || busy}>
           <Upload size={18} />{busy ? t(locale, 'scanning') : t(locale, 'uploadPhoto')}
         </button>

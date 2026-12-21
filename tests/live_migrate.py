@@ -12,11 +12,14 @@ def test_migrate_session(tmp_path):
     login=Login(tmp_path)
     farmer=login.create()
     cookie=login.register(farmer)
+    code=login.new_private_code(farmer.uid)
     store=FarmStore(tmp_path/"farm.sqlite3",tmp_path/"files")
     store.change_language(farmer.uid,"en")
     check(export(tmp_path),url)
     with live_client() as client:
-        client.cookies.set("sathi_session",cookie)
+        client.cookies.set("sathi_session",cookie,domain="127.0.0.1",path="/")
         state=request(client,"session")
         assert state["signedIn"] and state["language"]=="en"
+        request(client,"logout","POST",{})
+        request(client,"recover","POST",{"code":code})
         assert request(client,"forget","POST",{})["forgotten"]

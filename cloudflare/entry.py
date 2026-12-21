@@ -7,7 +7,11 @@ from libdata import BUNDLE
 lib=Path("/tmp/farm.zip")
 lib.write_bytes(base64.b64decode(BUNDLE))
 sys.path.insert(0,str(lib))
+# /tmp is request-scoped in workerd. Import the full lazy dependency set
+# while creating the Python snapshot, before the temporary archive expires.
 import api, records
+import src.server.growing
+import edge_tts.config, edge_tts.protocol, edge_tts.drm, edge_tts.constants
 from src.server import agent
 from edge_http import offload
 agent._KB = records.KB
@@ -43,7 +47,7 @@ class Default(WorkerEntrypoint):
                 return response({"error":"slow_down"},429)
         size=int(request.headers.get("Content-Length") or "0")
         maximum=670000 if path in ("/api/transcribe","/api/scans","/internal/import") else 24576
-        if size>maximum or (request.body and not size):
+        if size>maximum or (request.body and not size and path not in ('/api/forget','/api/private-code','/api/logout','/internal/probe')):
             return response({"error":"size"},413)
         return await self.env.DB.get(self.env.DB.idFromName("main")).fetch(request.js_object)
 
@@ -132,7 +136,10 @@ class Farm(DurableObject):
             if url.path=="/api/transcribe" and request.method=="POST":
                 from media import transcribe
                 return await transcribe(self.env,request,Input(request,{}))
-            raw=await request.text() if request.method in ("POST","PATCH","PUT") else ""
+            if url.path in ("/api/forget","/api/private-code","/api/logout") and not request.headers.get("Content-Length"):
+                raw=""
+            else:
+                raw=await request.text() if request.method in ("POST","PATCH","PUT") else ""
             body=json.loads(raw) if raw else {}
             require(type(body) is dict, "invalid")
             req=Input(request,body)
@@ -164,5 +171,5 @@ class Farm(DurableObject):
             frames=[(f.name,f.lineno) for f in traceback.extract_tb(exc.__traceback__)[-7:]]
             print(type(exc).__name__,frames)
             if getattr(self.env,"STAGING","")=="1":
-                return response({"error":type(exc).__name__,"at":frames},502)
+                return response({"error":type(exc).__name__,"module":exc.name if isinstance(exc,ModuleNotFoundError) else None,"at":frames},502)
             return response({"error":"dependency"},502)

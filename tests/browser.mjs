@@ -92,6 +92,22 @@ try {
   await page.getByRole('switch',{name:'Dark mode'}).click();
   await el('.preferences .sheet-head button').click();
   await fits();
+  if (process.env.CHECK_LEAF==='1') {
+    // Smoke-test the exact browser model artifact. A colour swatch checks the
+    // runtime, never disease accuracy. No test image is stored in a farm.
+    const bundle=fs.readdirSync('dist/assets').find(name=>/^leaf-.*[.]js$/.test(name));
+    const count=await page.evaluate(async name=>{
+      const runtime=await import('/assets/'+name);
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=224;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='green';ctx.fillRect(0,0,224,224);
+      const sample=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg'));
+      const result=JSON.parse(await Object.values(runtime)[0](sample,0,''));
+      return result.predictions.length;
+    },bundle);
+    assert.equal(count,3);
+  }
   assert.deepEqual(issues,[]);
   console.log('Browser passed: onboarding, focus, dark mode, plots, interrupted save, markets, mobile layout');
 } catch (error) {

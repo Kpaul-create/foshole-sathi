@@ -109,7 +109,7 @@ function Onboarding({ onComplete, locale, onLocaleChange }) {
       </form>}
       {message && <p className="error-note" role="alert">{message}</p>}
       <Recover en={en} onComplete={onComplete}/>
-      <small>{en ? 'Use non-sensitive details. Erase them anytime in Settings.' : 'ব্যক্তিগত তথ্য দেবেন না। সেটিংস থেকে তথ্য মুছতে পারবেন।'}</small>
+      <small>{en ? 'Use non-sensitive details. On the hosted site Cloudflare transcribes speech. Erase your saved details in Settings.' : 'ব্যক্তিগত তথ্য দেবেন না। অনলাইন সাইটে ক্লাউডফ্লেয়ার আপনার কথা লিখে দেয়। সেটিংস থেকে তথ্য মুছতে পারবেন।'}</small>
     </section>
   </main>;
 }
@@ -139,7 +139,7 @@ function MemoryPanel({ data, onClose, locale, speak }) {
         <p>{translate(locale,'forgetConfirm')}</p>
         <button type="button" onClick={async () => {
           try {
-            await api('/api/forget', { method: 'POST' });
+            await api('/api/forget', { method: 'POST', body: '{}' });
             window.location.reload();
           } catch {
             setForgetError(translate(locale,'sendError')); setArmed(false);

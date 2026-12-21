@@ -20,6 +20,13 @@ def export(folder):
             db.row_factory=sqlite3.Row
             db.execute("BEGIN")
             if name=="accounts":
+                for table in ("private_codes","pending_turns"):
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                        if table=="pending_turns" and db.execute("SELECT 1 FROM pending_turns").fetchone():
+                            raise RuntimeError("Recover interrupted turns before copying the database.")
+                        if table=="private_codes":
+                            data[table]=[dict(row) for row in db.execute("SELECT * FROM private_codes ORDER BY rowid")]
+                data.setdefault("private_codes",[])
                 data["secret"]=db.execute("SELECT secret FROM settings").fetchone()[0].hex()
             else:
                 if any(db.execute("SELECT 1 FROM "+table+" LIMIT 1").fetchone()

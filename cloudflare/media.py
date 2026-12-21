@@ -121,7 +121,7 @@ async def handle(env, req):
     assessment=advice(predictions[0],field["crop"],api.farms.profile(uid)["language"])
     if note.strip():
         api._plot_note(account,slot,"scan",note,append=True)
-    result=dict(predictions=predictions,model="MobileNetV2-PlantVillage-int8 (device)")
+    result=dict(predictions=predictions,model="MobileNetV2-PlantVillage-fp32 (device)")
     saved=api.farms.save_scan(uid,slot,object_key=secrets.token_hex(16),result=result,note=note,crop_match=assessment["cropMatch"])
     api.farms.execute("INSERT INTO thumbnails VALUES(?,?,?)",(uid,saved["id"],thumb))
     return response({**saved,"prediction":result,"advice":assessment,"url":f"/api/scans/{saved['id']}/image"})

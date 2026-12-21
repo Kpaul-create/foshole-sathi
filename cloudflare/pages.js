@@ -11,7 +11,7 @@ export default {
     }
     // Switch only after the private cloud runtime has passed its live tests
     // and the migration accounts and session digests have been checked.
-    const target = new URL(env.SATHI_ORIGIN !== 'cloud'
+    const target = new URL(env.SATHI_ORIGIN === 'desktop'
       ? 'https://foshole-sathi.kpaul-create.workers.dev'
       : 'https://fsathi-runtime.kpaul-create.workers.dev');
     target.pathname = url.pathname;
