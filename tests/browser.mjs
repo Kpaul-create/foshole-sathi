@@ -61,6 +61,22 @@ try {
   }
   await el('.stage-options button:nth-child(2)').click();
   await submit('turn',()=>el('.save-profile').click());
+  // Check the tablet width where the sidebar previously ended above the composer.
+  for (const [width,height] of [[844,901],[390,844],[1366,825]]) {
+    await page.setViewportSize({width,height});
+    await fits();
+    const rect=selector=>el(selector).boundingBox();
+    const [mic,send,thread,panel]=await Promise.all(['.chat-composer .farm-mic','.composer-send','.chat-thread','.chat-main'].map(rect));
+    assert.equal(mic.y,send.y);
+    assert(mic.x+mic.width<=send.x && send.x+send.width<=width);
+    assert(thread.height>height*0.4 && Math.abs(panel.width-thread.width)<4);
+    assert(send.y+send.height<=height);
+    if (width>820) {
+      const sidebar=await rect('.sidebar');
+      assert(Math.abs(sidebar.y+sidebar.height-height)<2);
+    }
+  }
+  await page.setViewportSize({width:998,height:901});
   console.log('Created');await nav('Map');
   const canvas=el('.map-canvas');await canvas.waitFor();
   await el('.map-location-form input').fill('22.43005,88.50918');
