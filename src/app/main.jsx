@@ -1,10 +1,11 @@
+import { Recover, DeviceAccess, useDialogFocus } from './Access.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Check, Keyboard, Pause, AudioLines, BookOpen, Boxes, Camera, ChevronRight, ClipboardList, CloudLightning,
   Layers, Map, Menu, MessageSquareText, Send, Settings, Sprout, Trash2, Volume2, X, Store, Tractor, Leaf,
 } from 'lucide-react';
-import PlotPage from './pages/PlotPage.jsx';
+const PlotPage = React.lazy(() => import('./pages/PlotPage.jsx'));
 import '@fontsource-variable/noto-sans-bengali';
 import './style.css';
 import './polish.css';
@@ -17,13 +18,13 @@ import { Brand, IconButton, LanguageSwitch, MicControl, SpotlightCard } from './
 import FarmPage from './pages/FarmPage.jsx';
 import FieldsPage, { ProfileForm } from './pages/FieldsPage.jsx';
 const MapPage = React.lazy(() => import('./pages/MapPage.jsx'));
-import SoilPage from './pages/SoilPage.jsx';
-import FuelPage from './pages/FuelPage.jsx';
-import MarketsPage from './pages/MarketsPage.jsx';
-import GrowingPage from './pages/GrowingPage.jsx';
-import ScansPage from './pages/ScansPage.jsx';
-import WeatherPage from './pages/WeatherPage.jsx';
-import AdvisorPage from './pages/AdvisorPage.jsx';
+const SoilPage = React.lazy(() => import('./pages/SoilPage.jsx'));
+const FuelPage = React.lazy(() => import('./pages/FuelPage.jsx'));
+const MarketsPage = React.lazy(() => import('./pages/MarketsPage.jsx'));
+const GrowingPage = React.lazy(() => import('./pages/GrowingPage.jsx'));
+const ScansPage = React.lazy(() => import('./pages/ScansPage.jsx'));
+const WeatherPage = React.lazy(() => import('./pages/WeatherPage.jsx'));
+const AdvisorPage = React.lazy(() => import('./pages/AdvisorPage.jsx'));
 import { InfoPage, InventoryPage, ReportsPage, TasksPage } from './pages/WorkspacePages.jsx';
 
 const NAV = [
@@ -107,6 +108,7 @@ function Onboarding({ onComplete, locale, onLocaleChange }) {
           {textBusy ? '…' : translate(locale, 'consentAgree')}</button></div>
       </form>}
       {message && <p className="error-note" role="alert">{message}</p>}
+      <Recover en={en} onComplete={onComplete}/>
       <small>{en ? 'Use non-sensitive details. Erase them anytime in Settings.' : 'ব্যক্তিগত তথ্য দেবেন না। সেটিংস থেকে তথ্য মুছতে পারবেন।'}</small>
     </section>
   </main>;
@@ -243,6 +245,7 @@ function FarmDetailsPanel({ profile, locale, onSave, onClose, changeLocale, auto
         <div><strong>{bn?'গোপনীয়তা':'Privacy'}</strong><button type="button" className="text-link" onClick={openPrivacy}>
           {bn?'তথ্য দেখুন বা মুছুন':'View or erase my data'}<ChevronRight size={17}/></button></div>
       </section>
+      <DeviceAccess bn={bn}/>
       <form className="workspace-form" onSubmit={submit}>
         <h3>{bn?'খামার ও এআই':'Farm & AI'}</h3>
         <label>{translate(locale,'area')}<div className="inline-fields">
@@ -278,6 +281,7 @@ function App() {
   const [modal, setModal] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [newProfile, setNewProfile] = useState(false);
+  useDialogFocus(modal || profileOpen);
   const [memory, setMemory] = useState(null);
   const [callLog, setCallLog] = useState([]);
   const [damageSlot, setDamageSlot] = useState(null);
@@ -302,7 +306,15 @@ function App() {
 
   const refresh = useCallback(async () => {
     try {
+      const startRevision=geoRevision.current;
       const response = await api('/api/session');
+      if (response.bootstrap) {
+        const {farm, geometry, tasks} = response.bootstrap;
+        setFarmProfile(farm);
+        if (startRevision===geoRevision.current) setGeo(geometry || {});
+        setTasks(tasks || []);
+        delete response.bootstrap;
+      }
       if (response.language) setLocale(response.language);
       setLoadError('');
       setState(response.signedIn ? response : { signedIn: false });
@@ -313,8 +325,19 @@ function App() {
     finally { setLoading(false); }
   }, []);
 
+  const geoRevision = useRef(0);
+  const commitBoundary = useCallback((slot, saved) => {
+    ++geoRevision.current;
+    setGeo(old => {
+      const updated = {...old};
+      if (saved) updated[slot] = saved;
+      else delete updated[slot];
+      return updated;
+    });
+  }, []);
   const refreshGeo = useCallback(async () => {
-    try { setGeo((await api('/api/geo')).fields || {}); } catch { setNotice(translate(document.documentElement.lang, 'sendError')); }
+    const revision = ++geoRevision.current;
+    try { const next = await api('/api/geo'); if (revision === geoRevision.current) setGeo(next.fields || {}); } catch { setNotice(translate(document.documentElement.lang, 'sendError')); }
   }, []);
   const refreshSoil = useCallback(async () => {
     try { setSoilCards((await api('/api/soil')).cards || {}); } catch { setNotice(translate(document.documentElement.lang, 'sendError')); }
@@ -341,8 +364,10 @@ function App() {
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   useEffect(() => {
     if (!state?.signedIn) return;
-    Promise.all([refreshGeo(), refreshSoil(), refreshScans(), refreshTasks()]);
-  }, [state?.signedIn, refreshGeo, refreshSoil, refreshScans, refreshTasks]);
+    if (['fields','map','soil','growing','reports'].includes(page)) refreshSoil();
+    if (['map','scans','reports'].includes(page)) refreshScans();
+    if (['map','tasks','reports'].includes(page)) refreshTasks();
+  }, [page, state?.signedIn, refreshSoil, refreshScans, refreshTasks]);
   useEffect(() => {
     if (state?.signedIn && state.reply && !greeted.current) {
       greeted.current = true;
@@ -351,7 +376,7 @@ function App() {
     }
   }, [state?.signedIn, state?.reply, state?.language, state?.version]);
   useEffect(() => {
-    if (!state?.signedIn) return undefined;
+    if (!state?.signedIn || farmProfile) return undefined;
     let active = true;
     api('/api/farm').then((profile) => {
       if (!active) return;
@@ -366,10 +391,15 @@ function App() {
     let timer;
     const controller = new AbortController();
     setCallLog([]);
+    let cursor = 0;
     const poll = async () => {
       try {
-        const { calls } = await api('/api/memory-log', { signal: controller.signal, cache: 'no-store' });
-        if (active) setCallLog(calls.slice(-60));
+        if (document.hidden) return;
+        const { calls } = await api('/api/memory-log?after=' + cursor, { signal: controller.signal, cache: 'no-store' });
+        if (active && calls.length) {
+          cursor = calls[calls.length-1].id;
+          setCallLog(rows => [...rows, ...calls].slice(-60));
+        }
       } catch { /* the next poll retries */ }
       finally {
         if (active) timer = window.setTimeout(poll, 1200);
@@ -602,7 +632,7 @@ function App() {
   const value = {
     damageSlot, setDamageSlot, state, locale, t, setNotice, speak, speakBusy: speechBusy, runTurn, voice,
     chat, chatBusy, sendChat, sendAction, autoSpeak, toggleAutoSpeak,
-    farmProfile, geo, refreshGeo, soilCards, refreshSoil, scans, refreshScans,
+    farmProfile, geo, refreshGeo, commitBoundary, soilCards, refreshSoil, scans, refreshScans,
     tasks, refreshTasks, callLog, setPage, setProfileOpen, setNewProfile,
     openSettings: () => setModal('farm-details'), openLog: () => setModal('log'),
   };

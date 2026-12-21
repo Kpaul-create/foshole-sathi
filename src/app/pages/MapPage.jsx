@@ -36,7 +36,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => (
 ));
 
 export default function MapPage() {
-  const { state, locale, geo, refreshGeo, soilCards, scans, tasks, setNotice, runTurn, setPage } = useFarm();
+  const { state, locale, geo, commitBoundary, speak, soilCards, scans, tasks, setNotice, runTurn, setPage } = useFarm();
   const fields = state.fields || [];
   const [editingSlot, setEditingSlot] = useState(null);
   const slot = editingSlot ?? state.active ?? fields[0]?.slot ?? 0;
@@ -199,14 +199,15 @@ export default function MapPage() {
     }
     setBusy(true);
     try {
-      await api(`/api/geo/${slot}`, { method: 'PUT', body: JSON.stringify({ geometry: draft }) });
-      await refreshGeo();
+      const saved = await api(`/api/geo/${slot}`, { method: 'PUT', body: JSON.stringify({ geometry: draft }) });
+      commitBoundary(slot, saved);
       afterSave.current = true;
       setDraft(null);
       setEditingSlot(null);
       setNotice(t(locale, 'boundarySaved'));
-    } catch {
-      setNotice(t(locale, 'sendError'));
+    } catch (err) {
+      setNotice(err.message.startsWith('geometry') ?
+        (en ? 'Check the corners. Keep the boundary small and avoid crossing lines.' : 'কোণগুলি দেখুন। সীমানার রেখা যেন একে অপরকে না কাটে।') : t(locale, 'sendError'));
     } finally {
       setBusy(false);
     }
@@ -216,10 +217,11 @@ export default function MapPage() {
     setBusy(true);
     try {
       await api(`/api/geo/${target}`, { method: 'DELETE' });
-      await refreshGeo();
+      commitBoundary(target, null);
       setNotice('');
-    } catch {
-      setNotice(t(locale, 'sendError'));
+    } catch (err) {
+      setNotice(err.message.startsWith('geometry') ?
+        (en ? 'Check the corners. Keep the boundary small and avoid crossing lines.' : 'কোণগুলি দেখুন। সীমানার রেখা যেন একে অপরকে না কাটে।') : t(locale, 'sendError'));
     } finally {
       setBusy(false);
     }
@@ -296,6 +298,12 @@ export default function MapPage() {
           <span className="map-tool-hint">{current ? `${current.areaHa} ha` : t(locale, 'noBoundary')}</span>
         </> : <>
           <strong className="map-tool-hint">{field.name}</strong>
+          <button type="button" className="map-tool" disabled={busy} onClick={() => speak(t(locale, 'drawHint') +
+            (en ? ' Corners marked: ' : ' চিহ্নিত কোণ ') + draft.length, locale)}>{t(locale, 'hear')}</button>
+          <button type="button" className="map-tool" disabled={busy || draft.length>=200} onClick={()=>{
+            const point = map.current.getCenter().wrap();
+            addCorner([point.lat,point.lng]);
+          }}>{en ? 'Add centre point' : 'মাঝের বিন্দু যোগ করুন'}</button>
           <button type="button" className="map-tool primary" disabled={busy || draft.length < 3} onClick={save}>
             <Check size={16} />{busy ? (en ? 'Saving…' : 'রাখা হচ্ছে…') : t(locale, 'finishDraw')}</button>
           <button type="button" className="map-tool" disabled={busy || !draft.length} onClick={() => setDraft(draft.slice(0, -1))}>
@@ -308,6 +316,7 @@ export default function MapPage() {
         </>}
       </div>}
     <div className="map-frame">
+      {isDrawing && <span className="centre-target" aria-hidden="true">+</span>}
       <div ref={node} className={isDrawing ? 'map-canvas is-drawing' : 'map-canvas'} />
       {field && !isDrawing && <div className="map-legend">
         <span className="map-legend-title">{t(locale, 'legend')}</span>

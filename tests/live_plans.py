@@ -3,11 +3,11 @@ from datetime import date,timedelta
 
 import httpx
 
-from live_site import SITE, request
+from live_site import live_client, request
 
 
 def test_two_automatic_plans():
-    with httpx.Client(base_url=SITE, timeout=110,trust_env=False) as c:
+    with live_client() as c:
         request(c,'onboard','POST',request(c,'consent','POST',{'answer':'yes','language':'en'}))
         try:
             request(c,'farm','PATCH',{'language':'en'})

@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 const response = (error, status) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const allowed = /^\/api\/(session|changes|consent|onboard|turn|farm|memories|memory-log|forget|logout|weather|fuel|markets|growing|speak|transcribe|agent|ask|kb\/search|inventory(?:\/[\w-]+)?|(?:geo|soil)(?:\/\d+)?|tasks(?:\/[\w-]+\/done)?|(?:photos|scans)(?:\/[\w-]+\/image)?)$/;
+const allowed = /^\/api\/(session|changes|consent|onboard|private-code|recover|turn|farm|memories|memory-log|forget|logout|weather|fuel|markets|growing|speak|transcribe|agent|ask|kb\/search|inventory(?:\/[\w-]+)?|(?:geo|soil)(?:\/\d+)?|tasks(?:\/[\w-]+\/done)?|(?:photos|scans)(?:\/[\w-]+\/image)?)$/;
 
 export default {
   async fetch(request, env) {
@@ -20,7 +20,7 @@ export default {
       const origin = request.headers.get('Origin');
       if ((origin && origin !== url.origin) || site === 'cross-site') return response('origin', 403);
       if (!['GET','POST','PUT','PATCH','DELETE'].includes(request.method)) return response('method', 405);
-      if (env.LIMIT && request.method !== 'GET') {
+      if (env.LIMIT && (request.method !== 'GET' || /^\/api\/(session|growing|markets|weather|memories)$/.test(url.pathname))) {
         const { success } = await env.LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'anonymous' });
         if (!success) return response('slow_down', 429);
       }
@@ -49,7 +49,8 @@ export class Demo extends DurableObject {
     const socket = sockets.find(s => s.readyState === 1);
     if (!socket) return response('origin_offline', 503);
     if (this.pending.size >= 24) return response('busy', 503);
-    const max = /\/(scans|photos)$/.test(url.pathname) ? 6 * 1024 * 1024 : 660000;
+    const max = /\/(scans|photos)$/.test(url.pathname) ? 6 * 1024 * 1024
+      : url.pathname === '/api/transcribe' ? 660000 : 24576;
     const size = Number(request.headers.get('Content-Length') || 0);
     if (size > max || (request.body && !size)) return response('photo_size', 413);
     const id = crypto.randomUUID();

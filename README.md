@@ -6,6 +6,14 @@ Studio1 Buildathon 2026 · PS-04 · Team Android (solo) · [@kpaul-create](https
 
 ![Foshole Sathi dashboard](docs/dashboard.png)
 
+## Shared phones and recovery
+
+In Settings choose **Create recovery code**. Keep the code privately before signing out. Anyone holding it can access this farm. A replacement invalidates the previous code. To return, choose **Use a recovery code** on the welcome screen. Successful recovery signs out other sessions. Forgetting a farm removes its code too. There is no SMS provider or staff recovery.
+
+## Checks
+
+Run `npm test` for offline tests, `npm run test:live` for real Geniffy diary and recovery checks, and `npm run test:site` for the deployed API. Run `npm run test:browser` with Chromium installed and CHROMIUM_PATH set if needed. The live tests create and erase temporary farms. See [Cloudflare deployment and migration](docs/DEPLOY.md) for rollout constraints and the cloud speech and image-processing differences.
+
 ## Automatic plot plans
 
 Save a boundary in Map to open [Plot plan](https://fsathi.pages.dev/?view=plan). Switch plots to see each field's area, weather, soil estimate, tractor fuel, market reports and contacts. For automatic Gemini advice, enable **Automatic AI recommendations** in Settings and save. The adviser recalls the selected plot through Geniffy. Generated questions and advice stay out of farmer memory.

@@ -4,6 +4,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
+from collections import OrderedDict
+from threading import Lock
 
 from .accounts import Problem, require
 from .fuel import plan
@@ -69,7 +72,33 @@ def crop_planning(question):
         question, re.I))
 
 
-async def enriched_context(store, uid, question, context):
+# Only reuse a panel's environmental lookups for the immediate AI request.
+# The farmer's journal and briefing are always read fresh.
+_previews = OrderedDict()
+_preview_lock = Lock()
+
+
+def preview_key(uid, field, revision, soil):
+    return (uid, field["slot"], revision, tuple(sorted(field.items())), repr(soil))
+
+
+def save_preview(uid, field, revision, card, weather, soil, trade, places):
+    with _preview_lock:
+        key = preview_key(uid, field, revision, card)
+        _previews[key] = (time.monotonic()+60, weather, soil, trade, places)
+        _previews.move_to_end(key)
+        while len(_previews)>32:
+            _previews.popitem(last=False)
+
+
+def clear_previews(uid):
+    with _preview_lock:
+        for key in list(_previews):
+            if key[0]==uid:
+                del _previews[key]
+
+
+async def enriched_context(store, uid, question, context, *, revision=None):
     field = context.get("active_plot")
     if not field:
         return
@@ -79,7 +108,17 @@ async def enriched_context(store, uid, question, context):
     context["crop_planning"] = crop_planning(question)
     context["inventory"] = [i["statement"] for i in store.inventory(uid)[:12]]
     context["open_tasks"] = [t["title"] for t in store.tasks(uid) if t["slot"] in (slot, None)][:8]
-    if point and (context["crop_planning"] or re.search(
+    preview = None
+    if point and revision and revision == point.get("updatedAt"):
+        key = preview_key(uid, field, revision, context["soil"])
+        with _preview_lock:
+            preview = _previews.pop(key, None)
+        if preview and preview[0] <= time.monotonic():
+            preview = None
+    if preview:
+        _, weather, info, market, near = preview
+        context["wb_trade"] = {k: market[k] for k in ("prices", "stale", "checked", "contacts")}
+    elif point and (context["crop_planning"] or re.search(
             r"market|buyers?|dealer|mandi|price|rate|sell|বাজার|ক্রেতা|দর|দাম", question, re.I)):
         from .mandi import trade
         market, weather = await asyncio.gather(trade(point, field["crop"]), conditions(point))
@@ -93,7 +132,8 @@ async def enriched_context(store, uid, question, context):
     if context["crop_planning"] or re.search(r"soil|grow|cultivat|plant|fruit|vegetable|crop|harvest|yield|মাটি|মাটির|চাষ|ফল|সবজি|ফসল", question, re.I):
         try:
             async with asyncio.timeout(12):
-                info = await growing_info(field, point, context.get("soil"), weather)
+                if not preview:
+                    info = await growing_info(field, point, context.get("soil"), weather)
                 context["growing_guidance"] = info.get("summary")
                 context["crop_examples"] = info.get("examples", [])
                 context["soil_check"] = {k: info.get(k) for k in (
@@ -104,7 +144,8 @@ async def enriched_context(store, uid, question, context):
         from .markets import nearby
         try:
             async with asyncio.timeout(8):
-                near = await nearby(point["centerLat"], point["centerLon"])
+                if not preview:
+                    near = await nearby(point["centerLat"], point["centerLon"])
                 context["nearby_markets"] = [
                     {k: item.get(k) for k in ("name", "nameBn", "distanceKm")}
                     for item in near["markets"][:5]]

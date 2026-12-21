@@ -40,12 +40,17 @@ export default function ScansPage() {
       body.append('file', file);
       body.append('slot', String(slot));
       body.append('note', note);
-      const saved = await api('/api/scans', { method: 'POST', body });
+      const payload=state.deviceScans ? await (await import('../leaf.js')).leaf(file,slot,note) : body;
+      const saved = await api('/api/scans', { method: 'POST', body:payload });
       setResult(saved);
       clearPhoto();
       await refreshScans();
       if (autoSpeak) speak(playback(saved), locale);
     } catch (caught) {
+      if (state.deviceScans && caught.message === 'model') {
+        setNotice(locale==='en'?'Could not load the leaf model. Check your connection and retry.':'মডেলটি আসেনি। সংযোগ দেখে আবার চেষ্টা করুন।');
+        return;
+      }
       setNotice(caught.message === 'photo_type' || caught.message === 'photo_size'
         ? (locale === 'bn' ? 'ছবিটি JPG, PNG, WebP, AVIF বা HEIC হতে হবে এবং ৩২ এমবির কম।' : 'Choose a JPG, PNG, WebP, AVIF or HEIC image under 32 MB.')
         : t(locale, 'sendError'));
@@ -72,6 +77,7 @@ export default function ScansPage() {
         </label>
         <label>{t(locale, 'optionalNote')}<input maxLength={300} disabled={busy} value={note}
           onChange={(event) => setNote(event.target.value)} /></label>
+        {state.deviceScans && <small>{locale==='en'?'First scan downloads about 14 MB. This device screens the leaf and saves a thumbnail with the result.':'প্রথমবার প্রায় ১৪ এমবি লাগবে। এই যন্ত্রে ছবি পরীক্ষা করে ছোট ছবি ও ফল রাখা হবে।'}</small>}
         <button className="primary-button" type="submit" disabled={!file || busy}>
           <Upload size={18} />{busy ? t(locale, 'scanning') : t(locale, 'uploadPhoto')}
         </button>

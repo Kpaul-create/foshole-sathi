@@ -4,18 +4,29 @@ import math
 import httpx
 import pytest
 
-SITE = "https://fsathi.pages.dev"
+import os
+
+SITE = os.getenv("SATHI_SITE", "https://fsathi.pages.dev")
+def live_client():
+    options = {}
+    if token := os.getenv("SATHI_TEST_TOKEN"):
+        assert SITE in {"http://127.0.0.1:8776", "https://fsathi-runtime.kpaul-create.workers.dev"}
+        options["headers"] = {"X-Deploy":token}
+    return httpx.Client(base_url=SITE, timeout=110, trust_env=False, **options)
 
 
 def request(client, path, method="GET", payload=None):
     response = client.request(method, "/api/" + path, json=payload)
     if response.status_code >= 400:
         pytest.fail(f"{method} {path} failed with HTTP {response.status_code}: {response.text[:120]}")
+    if SITE=="http://127.0.0.1:8776":
+        for cookie in client.cookies.jar:
+            cookie.secure=False
     return response.json()
 
 
 def test_two_plot_public_demo():
-    with httpx.Client(base_url=SITE, timeout=100, trust_env=False) as client:
+    with live_client() as client:
         assert client.get("/health").json() == {"status": "ok"}
         assert not request(client, "session")["signedIn"]
         ticket = request(client, "consent", "POST", {"answer": "yes", "language": "en"})

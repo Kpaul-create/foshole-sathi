@@ -283,7 +283,28 @@ class FarmStore:
         if points[0] == points[-1]:
             points.pop()
         require(len({tuple(p) for p in points}) == len(points) and len(points) >= 3, "geometry")
-        require(FarmStore._area_hectares(points) > 0, "geometry")
+        # A field boundary must be a simple ring. Signed area alone accepts
+        # asymmetric figure-eights. Compare exact integers at stored precision.
+        ring = [(round(x * 10**7), round(y * 10**7)) for x, y in points]
+        for axis in zip(*points):
+            require(max(axis) - min(axis) <= 1, "geometry_extent")
+        def side(a, b, c):
+            return (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])
+        edges = list(zip(ring, ring[1:] + ring[:1]))
+        for i, (a, b) in enumerate(edges):
+            p = ring[i-1]
+            require(side(p, a, b) or sum((p[k]-a[k])*(b[k]-a[k]) for k in (0, 1)) < 0,
+                    "geometry_crossing")
+            for j in range(i+2, len(edges)):
+                if i == 0 and j == len(edges)-1:
+                    continue
+                c, d = edges[j]
+                if any(max(a[k], b[k]) < min(c[k], d[k]) or
+                       max(c[k], d[k]) < min(a[k], b[k]) for k in (0, 1)):
+                    continue
+                require(side(a,b,c) * side(a,b,d) > 0 or side(c,d,a) * side(c,d,b) > 0,
+                        "geometry_crossing")
+        require(0 < FarmStore._area_hectares(points) <= 100000, "geometry")
         return points
 
     @staticmethod
@@ -398,7 +419,7 @@ class FarmStore:
             require(type(slot) is int and 0 <= slot < 8, "field")
             query += " AND slot=?"
             params.append(slot)
-        query += " ORDER BY created_at DESC LIMIT 60"
+        query += " ORDER BY created_at DESC, rowid DESC LIMIT 60"
         with self.connection() as db:
             return [_camel(dict(row)) for row in db.execute(query, params).fetchall()]
 
@@ -417,14 +438,14 @@ class FarmStore:
                 "VALUES(?,?,?,?,?,?,'open',?,?)",
                 (task_id, uid, slot, title, detail, due, source, now),
             )
-        return self.tasks(uid, only_open=False)[0]
+        return next(row for row in self.tasks(uid, only_open=False) if row["id"] == task_id)
 
     def tasks(self, uid, only_open=True):
         _owner(uid)
         query = "SELECT * FROM agent_tasks WHERE uid=?"
         if only_open:
             query += " AND status='open'"
-        query += " ORDER BY created_at DESC LIMIT 60"
+        query += " ORDER BY created_at DESC, rowid DESC LIMIT 60"
         with self.connection() as db:
             return [_camel(dict(row)) for row in db.execute(query, (uid,)).fetchall()]
 

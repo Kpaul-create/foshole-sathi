@@ -71,7 +71,13 @@ def _shared():
         if _client is None:
             if not os.getenv("GENIFFY_API_KEY", "").strip():
                 raise RuntimeError("FATAL: GENIFFY_API_KEY is missing. Set it in the server environment or .env.")
-            _client = Geniffy(http_client=_TrackedHTTP(timeout=65, trust_env=False), max_retries=1,
+            import sys
+            options = {}
+            if sys.platform == "emscripten":
+                from edge_http import SyncFetch
+                options["transport"] = SyncFetch()
+            _client = Geniffy(http_client=_TrackedHTTP(timeout=40, trust_env=False, **options),
+                              max_retries=0 if options else 1,
                               base_url="https://api.geniffy.com")
         return _client
 
@@ -102,7 +108,7 @@ def recall(hashed_phone: str, cue: str, *, journal=False, context=False, publish
 
 def _learn(mem, source_id, publish):
     source = _perform("remember · sources.wait", publish, mem.sources.wait,
-                      source_id, timeout=100)
+                      source_id, timeout=40)
     if source.status != "learned":
         raise RuntimeError(f"Geniffy did not learn the source ({source.status}). Check the Requests page.")
     return source

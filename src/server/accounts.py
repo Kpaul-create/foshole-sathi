@@ -87,6 +87,10 @@ class Login:
             CREATE TABLE IF NOT EXISTS accounts(
                 uid TEXT PRIMARY KEY, state TEXT NOT NULL, recovery TEXT UNIQUE,
                 recovery_expires INTEGER);
+            CREATE TABLE IF NOT EXISTS pending_turns(
+                uid TEXT PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE, operation TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS private_codes(
+                uid TEXT PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE, digest TEXT UNIQUE NOT NULL);
             CREATE TABLE IF NOT EXISTS sessions(
                 token TEXT PRIMARY KEY, uid TEXT REFERENCES accounts(uid) ON DELETE CASCADE,
                 expires INTEGER NOT NULL);
@@ -148,6 +152,35 @@ class Login:
             row = db.execute("SELECT uid FROM sessions WHERE token=? AND expires>?",
                              (self.digest("cookie", token), int(time.time()))).fetchone()
         return row[0] if row else None
+
+    def new_private_code(self, uid):
+        # Separate from the short-lived Telegram pairing code. 128 bits of entropy.
+        code = secrets.token_hex(16)
+        with self.connection() as db:
+            db.execute("INSERT OR REPLACE INTO private_codes(uid,digest) VALUES (?,?)",
+                       (uid, self.digest("private-login", code)))
+        return "-".join(code[i:i+4] for i in range(0, 32, 4))
+
+    def recover_session(self, code):
+        require(type(code) is str and len(code) <= 48, "bad_code", 403)
+        code = code.strip().replace("-", "").lower()
+        require(len(code) == 32 and all(c in "0123456789abcdef" for c in code), "bad_code", 403)
+        with self.connection() as db:
+            row = db.execute("SELECT uid FROM private_codes WHERE digest=?",
+                             (self.digest("private-login", code),)).fetchone()
+            require(row, "bad_code", 403)
+            db.execute("DELETE FROM sessions WHERE uid=?", (row[0],))
+            return self._session(db, row[0])
+
+    def stage(self, account, note, meta, record, previous):
+        payload = dict(state=asdict(account), note=note, meta=meta, record=record, previous=previous)
+        with self.connection() as db:
+            db.execute("INSERT INTO pending_turns VALUES(?,?)", (account.uid, json.dumps(payload)))
+
+    def pending(self, uid):
+        with self.connection() as db:
+            row = db.execute("SELECT operation FROM pending_turns WHERE uid=?", (uid,)).fetchone()
+        return json.loads(row[0]) if row else None
 
     def issue_code(self, uid):
         # A fresh, single-use sign-in code for the other device. It expires in ten minutes.
@@ -291,6 +324,7 @@ class Login:
             count = db.execute("UPDATE accounts SET state=? WHERE uid=?",
                                (json.dumps(asdict(account)), account.uid)).rowcount
             require(count == 1, "signed_out", 401)
+            db.execute("DELETE FROM pending_turns WHERE uid=?", (account.uid,))
             if delivery is not None:
                 update_id, sender, operation = delivery
                 self._stage_delivery(db, update_id, sender, account.uid, operation, account.version)

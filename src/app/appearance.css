@@ -111,3 +111,12 @@ body,.app-shell,.dashboard-title h2,.onboard-content h1,.leaflet-container,.map-
 [data-theme=dark] .app-shell .live-step button{color:#153828}
 .app-shell .text-link{font-size:15px}
 .quote-list>div{display:grid;grid-template-columns:minmax(0,1fr) auto}
+
+.access-panel {display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between;margin:8px 0}
+.access-panel button,.map-tool {min-height:44px}
+.access-panel section,.access-panel form {width:100%;display:grid;gap:10px}
+.access-panel input {font:inherit;display:block;width:100%;padding:12px;border:1px solid currentColor;border-radius:8px;color:inherit;background:transparent}
+.access-panel code {display:block;overflow-wrap:anywhere;user-select:all;letter-spacing:.03em}
+.welcome .access-panel {justify-content:center}
+.centre-target {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;color:white;font:36px/1 Arial;z-index:450;text-shadow:0 1px 4px black,0 0 3px black}
+.app-shell :focus-visible,.sheet :focus-visible,.welcome :focus-visible {outline:3px solid #bf8013;outline-offset:3px}

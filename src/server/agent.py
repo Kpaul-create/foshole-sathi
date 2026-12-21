@@ -171,7 +171,7 @@ def _parse(text: str) -> dict | None:
 async def answer(question: str, language: str, context: dict, tools: dict) -> dict:
     require(isinstance(question, str) and question.strip() and len(question) <= 1200, "question")
     require(language in {"bn", "en"}, "language")
-    evidence = retrieve(question, limit=3)
+    evidence = [] if context.get("crop_planning") and context.get("crop_examples") else retrieve(question, limit=3)
     if context.get("crop_planning") and context.get("crop_examples"):
         # Keep unrelated keyword matches out of a next-crop decision.
         evidence = [{"q": tip["name"][language], "a": tip["tip"][language], "url": tip["url"]}

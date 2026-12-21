@@ -2,6 +2,7 @@
 from collections import deque
 from datetime import datetime
 from itertools import count
+from time import time
 import threading
 from zoneinfo import ZoneInfo
 
@@ -10,7 +11,7 @@ class CallLog:
     def __init__(self):
         self.calls = {}
         self.lock = threading.Lock()
-        self.ids = count(1)
+        self.ids = count(int(time()*1000))
 
     def for_user(self, uid):
         def publish(name, status, rid, ms, http):

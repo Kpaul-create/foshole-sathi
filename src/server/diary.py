@@ -198,9 +198,30 @@ def profile(account, payload, fields):
     return item, slot
 
 
-def turn(account: Account, payload: dict, publish):
+def recover_pending(login, uid, publish):
+    """Under the farmer lock, reconcile an interrupted remote append before reading."""
+    op = login.pending(uid)
+    if not op:
+        return
+    target = Account(**op["state"])
+    current = login.get(uid)
+    require(current.version == target.version and current.index == target.index, "stale", 409)
+    note = op["note"]
+    # A first-ever append has no predecessor file. Replaying its exact one-line PUT is safe.
+    result = recall(uid, note, journal=bool(target.index), publish=publish)
+    count = len(target.index)
+    lines = result.lines
+    read_diary(target, lines[:count])
+    require(lines[count:] in ((), (note,)), "journal", 502)
+    saved = remember(uid, note, record=op["record"], previous=op["previous"],
+                     lines=lines[:count], publish=publish)
+    target.index.append({**op["meta"], **saved})
+    login.save(target)
+
+
+def turn(account: Account, payload: dict, publish, *, stage=None):
     op = payload.get("op")
-    require(payload.get("version") == account.version, "stale", 409)
+    require(type(payload.get("version")) is int and payload.get("version") == account.version, "stale", 409)
     require(isinstance(op, str) and op in ACTIONS | {"clock", "warning", "clear", "resume"}, "invalid")
     words = payload.get("words")
     # Free speech goes to briefing unmodified. Buttons use their confirmed labels.
@@ -230,6 +251,8 @@ def turn(account: Account, payload: dict, publish):
         note = sentence(day, words, fields[slot]["name"])
         meta["sha"] = hashlib.sha256(note.encode()).hexdigest()
         record = f"fact-{len(account.index)}-{meta['sha'][:14]}"
+        if stage:
+            stage(account, note, meta, record, None)
         saved = remember(account.uid, note, record=record, lines=result.lines, publish=publish)
         account.index.append({**meta, **saved})
         fields, events = read_diary(account, result.lines + (note,))
@@ -242,6 +265,8 @@ def turn(account: Account, payload: dict, publish):
         note = sentence(day, words, fields[slot]["name"])
         meta["sha"] = hashlib.sha256(note.encode()).hexdigest()
         record = f"fact-{len(account.index)}-{meta['sha'][:14]}"
+        if stage:
+            stage(account, note, meta, record, None)
         saved = remember(account.uid, note, record=record, lines=result.lines, publish=publish)
         account.index.append({**meta, **saved})
         fields, events = read_diary(account, result.lines + (note,))
@@ -319,6 +344,8 @@ def turn(account: Account, payload: dict, publish):
     meta["slot"] = slot
     meta["sha"] = hashlib.sha256(note.encode()).hexdigest()
     record = f"fact-{len(account.index)}-{meta['sha'][:14]}"
+    if stage:
+        stage(account, note, meta, record, previous)
     saved = remember(account.uid, note, record=record, lines=result.lines, previous=previous, publish=publish)
     account.index.append({**meta, **saved})
     fields, events = read_diary(account, result.lines + (note,))

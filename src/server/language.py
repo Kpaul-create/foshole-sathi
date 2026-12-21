@@ -100,6 +100,17 @@ def classify(words, briefing, plot, *, followup=False):
         "spots", "water", "dry", "pests", "other")
     clues = hints(words)
     prompt = system_prompt(briefing, choices, clues, plot)
+    import sys
+    if sys.platform == "emscripten":
+        # No local GGUF on the edge. Use the same conservative alias rules below.
+        label = next((x for x in choices if x in clues), "other")
+    else:
+        label = _model_label(prompt, words, choices)
+    return _class_checked(label, words, clues, choices, followup)
+
+
+def _model_label(prompt, words, choices):
+    global _model
     with LOCK:
         from llama_cpp import Llama, LlamaGrammar
         if _model is None:
@@ -110,7 +121,10 @@ def classify(words, briefing, plot, *, followup=False):
         answer = _model.create_chat_completion(
             messages=[{"role": "system", "content": prompt}, {"role": "user", "content": words}],
             grammar=grammar, temperature=0, max_tokens=10)
-    label = answer["choices"][0]["message"]["content"].strip()
+    return answer["choices"][0]["message"]["content"].strip()
+
+
+def _class_checked(label, words, clues, choices, followup):
     require(label in choices, "model", 502)
     logging.getLogger("farm").info("Local model returned an allowed %s category", "outcome" if followup else "report")
     # Negative or conflicting outcomes must not suggest improvement. The farmer

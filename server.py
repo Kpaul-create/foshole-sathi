@@ -29,11 +29,11 @@ from src.server.accounts import ConsentTickets, Login, Problem
 from src.server.adviser import suggest
 from src.server.agent import answer as agent_answer, retrieve as retrieve_knowledge
 from src.server.disease import advice as scan_advice, prepare as prepare_scan, screen as screen_leaf
-from src.server.diary import inspect, report_stage, sentence, turn
+from src.server.diary import recover_pending, inspect, report_stage, sentence, turn
 from src.server.farm_store import FarmStore
 from src.server.fuel import plan
 from src.server.mandi import CROPS, trade
-from src.server.plot_tools import (conditions, enriched_context, growing_info, local_answer,
+from src.server.plot_tools import (save_preview, clear_previews, conditions, enriched_context, growing_info, local_answer,
                                    owned_slot, saved_plan, summary)
 from src.server.language import done
 from src.server.language import issue_text_consent, small_talk, speech_voice, transcribe, yes
@@ -413,10 +413,13 @@ def session(request: Request):
             return {"signedIn": False}
         raise
     with accounts.lock(account.uid):
+        recover_pending(accounts, account.uid, calls.for_user(account.uid))
         account = accounts.get(account.uid)
         language = farms.profile(account.uid)["language"]
         state = state_for(account, calls.for_user(account.uid), language=language)
-    return {"signedIn": True, "language": language, **state}
+        bootstrap = {"farm": _public_profile(farms.profile(account.uid)),
+                     "geometry": farms.geometry(account.uid), "tasks": farms.tasks(account.uid)}
+    return {"signedIn": True, "language": language, "bootstrap": bootstrap, **state}
 
 
 @app.get("/api/changes")
@@ -675,8 +678,9 @@ def act(request: Request, payload: dict):
     if not isinstance(payload, dict):
         raise Problem("invalid")
     with accounts.lock(account.uid):
+        recover_pending(accounts, account.uid, calls.for_user(account.uid))
         current = accounts.get(account.uid)
-        updated = turn(current, payload, calls.for_user(account.uid))
+        updated = turn(current, payload, calls.for_user(account.uid), stage=accounts.stage)
         accounts.save(current)
         updated["version"] = current.version
         language = payload.get("language")
@@ -694,9 +698,26 @@ def forget_me(request: Request, response: Response):
         forget(account.uid, publish=calls.for_user(account.uid))
         farms.forget(account.uid)
         accounts.delete(account.uid)
+        clear_previews(account.uid)
         calls.clear(account.uid)
     response.delete_cookie("sathi_session", path="/", httponly=True, samesite="lax")
     return {"forgotten": True}
+
+
+@app.post("/api/private-code")
+def private_code(request: Request):
+    with _farm_account(request) as account:
+        return {"code": accounts.new_private_code(account.uid)}
+
+
+@app.post("/api/recover")
+def recover_session(request: Request, response: Response, payload: dict):
+    if request.cookies.get("sathi_session") and accounts.authenticate(request.cookies["sathi_session"]):
+        raise Problem("signed_in", 409)
+    token = accounts.recover_session(payload.get("code"))
+    response.set_cookie("sathi_session", token, httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https", max_age=90 * 86400, path="/")
+    return {"signedIn": True}
 
 
 @app.post("/api/logout")
@@ -999,7 +1020,7 @@ async def run_agent(uid, question, language, *, plan_slot=None, revision=None):
         # Automated prompts describe only this field. Never record them as farmer statements.
         context["plots"] = [context["active_plot"]]
         context.pop("recent_notes", None)
-    await enriched_context(farms, uid, question, context)
+    await enriched_context(farms, uid, question, context, revision=revision if plan_slot is not None else None)
     exact = local_answer(question, language, context)
     if exact:
         return exact
@@ -1337,7 +1358,9 @@ def _plot_note(account, slot, kind, words, *, append=False):
 
 @app.put("/api/geo/{slot}")
 def put_geometry(slot: int, request: Request, payload: dict):
-    geometry = payload.get("geometry") if isinstance(payload, dict) else None
+    if set(payload) != {"geometry"}:
+        raise Problem("geometry")
+    geometry = payload["geometry"]
     with _farm_account(request) as account:
         points = farms._geometry(geometry)
         _plot_note(account, slot, "map", "My plot boundary (latitude, longitude) is " +
@@ -1449,6 +1472,8 @@ def get_tasks(request: Request):
 @app.post("/api/tasks")
 def post_task(request: Request, payload: dict):
     with _farm_account(request) as account:
+        if payload.get("slot") is not None:
+            owned_slot(account, payload["slot"])
         return farms.save_task(
             account.uid, payload.get("title", ""), payload.get("detail", ""),
             payload.get("due", ""), payload.get("slot"), source="farmer",
@@ -1560,6 +1585,8 @@ async def get_growing(request: Request, slot: int, overview: bool = False):
         soil.update(_plan(field, card or {}, weather, soil.get("estimate")))
     if farms.geometry(uid).get(slot) != point:
         raise Problem("map_changed", 409)
+    if farms.profile(uid)["gemini_allowed"]:
+        save_preview(uid, field, point["updatedAt"], card, weather, soil, market, places)
     return {"slot": slot, "revision": point["updatedAt"], "crop": field["crop"], "area": point["areaHa"],
             "weather": weather, "soil": soil, "trade": market, "markets": places["markets"][:3],
             "reports": farms.plot_records(uid, slot, "market")[:3],

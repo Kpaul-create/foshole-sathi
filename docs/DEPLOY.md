@@ -1,5 +1,23 @@
 # Foshole Sathi deployment
 
+## PC-independent deployment
+
+Cloudflare Pages serves the browser build and proxies same-origin API calls to the Python Worker. The Worker routes requests to a SQLite-backed Durable Object named Farm, which holds the structured tables and session digests. Geniffy remains the source for verbatim farmer statements and memory. The cloud build packages the project’s installed Geniffy SDK with an HTTP transport for Workers fetch. The Worker receives no local .env file, model weights, farm records or personal files through its code bundle.
+
+The Python build requires the project venv and the pinned plant model configuration installed by the models script. Generate the modules with `python cloudflare/build.py <empty-output-directory>`. Use entry.py as the main module, compatibility date 2026-07-10 and flags python_workers and disable_python_external_sdk. Bind DB to the Farm SQLite Durable Object, AI to Workers AI and LIMIT to a rate limiter. Provision the SQLite class in the first migration only. Keep STAGING set to 1 during validation. Use Cloudflare's encrypted Worker secrets for GENIFFY_API_KEY, GEMINI_API_KEY, GEMINI_MODEL and a temporary high-entropy DEPLOY_TOKEN. Do not pass secret values via source code, logs or command-line arguments.
+
+1. Keep the public Pages deployment unchanged. The staging service requires the X-Deploy header. Check that an unauthenticated request is rejected, then issue a protected POST to /internal/probe for a write, wait, briefing and deletion check.
+2. Run the disposable-account tests with SATHI_SITE set to the staging origin and SATHI_TEST_TOKEN from the private token. Run `npm run test:site`. Confirm test identities have been removed. Check Bengali speech and real crop-specific prices.
+3. Freeze writes to the old service and back up the public demo databases. Use `python scripts/migrate_demo.py --import` from the project root with the token in .data/cloud-staging.token. The import requires an empty destination and refuses to skip photos. It transfers the session signing secret and session digests over HTTPS to this project only. No transcript is copied from Geniffy. Run `python scripts/migrate_demo.py --verify` before release. Stop if any counts differ or the source changes.
+4. Set STAGING to 0, remove DEPLOY_TOKEN, verify the health response and set the production Pages variable SATHI_ORIGIN to cloud and deploy the Vite assets and pages.js with the API and health routes. The previous connector remains the default until explicitly switched. Confirm X-Sathi-Origin is cloud on /health. Run the site and browser tests against Pages. Never activate an empty database over an existing farmer account.
+5. Keep the former connector as a fallback until verification. Roll back to the previous Pages deployment if no cloud writes occurred. If cloud writes have occurred, freeze both origins and reconcile the changes first. Do not run both backends as active writers.
+
+### Cloud runtime differences
+
+The cloud build uses Workers AI Whisper for transcription, the existing Edge speech protocol for playback and the browser voice as fallback. Speech recordings go to Workers AI. Scans run the pinned PlantVillage model in the browser, with a first-use download of about 14 MB. Only the thumbnail and result are submitted to the farm service. Screening results are advisory. The cloud classifier uses local aliases and conservative rules, and the cloud reference set contains a limited subset of the desktop agronomy library. The desktop build retains its native models and optional Telegram integration.
+
+## Legacy desktop connector
+
 [Open the submission](https://fsathi.pages.dev) · [Check the API](https://fsathi.pages.dev/health)
 
 Cloudflare Pages serves the Vite build and routes `/api/*` and `/health` through [pages.js](../cloudflare/pages.js). The [Worker](../cloudflare/worker.js) accepts only the listed endpoints. A SQLite-backed Durable Object named Demo holds the authenticated outbound WebSocket. It forwards only the app's session cookie, content type, path, method and body to the [Python connector](../scripts/demo_origin.py). The connector makes a fresh in-process ASGI request per call. The browser cannot choose a farmer ID.

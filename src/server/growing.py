@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import asyncio
-from io import BytesIO
 import logging
 import time
 
 import httpx
-from PIL import Image
+import struct
+import zlib
 
 from .accounts import require
 
@@ -71,13 +71,42 @@ async def _sample(client, part, bbox):
     }
     response = await client.get(f"https://maps.isric.org/mapserv/{part}", params=params)
     response.raise_for_status()
-    with Image.open(BytesIO(response.content), formats=["TIFF"]) as raster:
-        if raster.size != (1, 1) or raster.mode != "I":
-            raise ValueError("Unexpected coverage format")
-        grams_per_kg = raster.getpixel((0, 0))
-        if not 0 <= grams_per_kg <= 1000:
-            return None
-        return grams_per_kg / 10
+    return read_pixel(response.content)
+
+
+def read_pixel(data):
+    """Read one 16-bit SoilGrids WCS pixel, including tiled deflate TIFFs."""
+    if data[:4] not in (b'II*\0', b'MM\0*') or len(data)>65536:
+        raise ValueError("Expected small TIFF")
+    endian = "<" if data[:2] == b'II' else ">"
+    def number(offset, kind="I"):
+        try:
+            return struct.unpack_from(endian + kind, data, offset)[0]
+        except struct.error as error:
+            raise ValueError("Invalid TIFF") from error
+    directory = number(4)
+    tags = {}
+    for i in range(number(directory,"H")):
+        at = directory + 2 + i * 12
+        if number(at+4)==1 and number(at+2,"H") in (3,4):
+            tags[number(at,"H")] = number(at+8,"H" if number(at+2,"H")==3 else "I")
+    if (tags.get(256),tags.get(257),tags.get(258),tags.get(339)) != (1,1,16,2):
+        raise ValueError("Unexpected raster")
+    offset = tags.get(324, tags.get(273))
+    if offset is None:
+        raise ValueError("No data")
+    chunk=data[offset:]
+    if tags.get(259) in (8,32946):
+        try:
+            chunk=zlib.decompressobj().decompress(chunk,2)
+        except zlib.error as error:
+            raise ValueError("Bad data") from error
+    elif tags.get(259)!=1:
+        raise ValueError("Unexpected compression")
+    if len(chunk)<2:
+        raise ValueError("Missing sample")
+    value=struct.unpack_from(endian+"h",chunk)[0]
+    return value/10 if 0<=value<=1000 else None
 
 
 async def _mapped(lat: float, lon: float):
@@ -92,7 +121,7 @@ async def _mapped(lat: float, lon: float):
         async with asyncio.timeout(9), httpx.AsyncClient(timeout=8, trust_env=False) as client:
             values = await asyncio.gather(*(_sample(client, part, bbox) for part in PARTS))
         estimate = composition(*values)
-    except (httpx.HTTPError, ValueError, OSError, Image.DecompressionBombError) as exc:
+    except (httpx.HTTPError, ValueError, OSError) as exc:
         log.warning("Topsoil coverage unavailable (%s)", type(exc).__name__)
         estimate = None
     if len(_CACHE) >= 256:

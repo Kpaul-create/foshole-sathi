@@ -9,7 +9,11 @@ export default {
     if ((origin && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') {
       return Response.json({ error: 'origin' }, { status: 403 });
     }
-    const target = new URL('https://foshole-sathi.kpaul-create.workers.dev');
+    // Switch only after the private cloud runtime has passed its live tests
+    // and the migration accounts and session digests have been checked.
+    const target = new URL(env.SATHI_ORIGIN !== 'cloud'
+      ? 'https://foshole-sathi.kpaul-create.workers.dev'
+      : 'https://fsathi-runtime.kpaul-create.workers.dev');
     target.pathname = url.pathname;
     target.search = url.search;
     const headers = new Headers();
