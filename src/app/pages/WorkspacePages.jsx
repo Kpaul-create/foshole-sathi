@@ -5,6 +5,18 @@ import { api, useVoice } from '../lib.js';
 import { t } from '../i18n.js';
 import { Empty, IconButton, PageHeader } from '../ui.jsx';
 
+function PlotFilter() {
+  const { state, activeField, boundary, selectPlot, t } = useFarm();
+  if (!activeField) return null;
+  return <div className="plot-filter">
+    <select className="header-select" aria-label={t('selectPlot')} value={state.active}
+      onChange={e => selectPlot(Number(e.target.value))}>
+      {state.fields.map(f => <option key={f.slot} value={f.slot}>{f.name} · {f.crop}</option>)}
+    </select>
+    {boundary && <span>{boundary.areaHa} ha</span>}
+  </div>;
+}
+
 export function InventoryPage() {
   const { locale, setNotice } = useFarm();
   const empty = { item: '', quantity: '', category: 'other', storage: '', statement: '' };
@@ -54,7 +66,8 @@ export function InventoryPage() {
 
   return <section className="workspace-page">
     <PageHeader icon={Boxes} title={t(locale, 'inventory')}
-      subtitle={locale === 'bn' ? 'বীজ, সার, যন্ত্র বা তোলা ফসল—যেভাবে বলেন সেভাবে লিখুন।' : 'Seeds, fertilizer, tools and harvested crops—keep the names you use.'} />
+      subtitle={locale === 'bn' ? 'সব জমির জন্য মজুত। আপনার নিজের নামে লিখুন।' : 'Shared supplies for all plots. Keep the names you use.'} />
+    <PlotFilter />
     <div className="workspace-grid">
       <form className="workspace-form" onSubmit={submit}>
         <h2>{t(locale, editing ? 'edit' : 'addItem')}</h2>
@@ -113,9 +126,10 @@ export function InventoryPage() {
 
 export function ReportsPage() {
   const { state, locale, setPage, openLog, speak } = useFarm();
-  const events = [...(state.events || [])].reverse().slice(0, 10);
+  const events = (state.events || []).filter(e => e.slot === state.active).reverse().slice(0, 10);
   return <section className="workspace-page">
     <PageHeader icon={BookOpen} title={t(locale, 'reports')} subtitle={t(locale, 'reportHelp')} />
+    <PlotFilter />
     <div className="report-actions">
       <button className="report-action" type="button" onClick={()=>setPage('plan')}><BookOpen size={20} /><span>{t(locale, 'plan')}</span></button>
       <button className="report-action" type="button" onClick={openLog}><ClipboardList size={20} /><span>{t(locale, 'memoryActivity')}</span></button>
@@ -131,9 +145,8 @@ export function ReportsPage() {
 }
 
 export function TasksPage() {
-  const { locale, tasks, refreshTasks, setNotice, state, speak } = useFarm();
+  const { locale, plotTasks: tasks, refreshTasks, setNotice, state, speak } = useFarm();
   const [finishing, setFinishing] = useState('');
-  useEffect(() => { refreshTasks(); }, [refreshTasks]);
   async function finish(id) {
     if (finishing) return;
     setFinishing(id);
@@ -145,6 +158,7 @@ export function TasksPage() {
   }
   return <section className="workspace-page">
     <PageHeader icon={ClipboardList} title={t(locale, 'tasks')} subtitle={t(locale, 'activitySub')} />
+    <PlotFilter />
     {!tasks.length ? <Empty icon={ClipboardList}>{t(locale, 'noTasks')}</Empty> : <div className="task-list">
       {tasks.map((task) => <article className="task-row" key={task.id}>
         <span className="task-dot" />

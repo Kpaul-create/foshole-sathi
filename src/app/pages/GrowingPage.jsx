@@ -25,7 +25,7 @@ function SoilMix({ mix, locale }) {
 }
 
 export default function GrowingPage() {
-  const { state, geo, soilCards, locale, t, speak, speakBusy, setPage, runTurn } = useFarm();
+  const { state, geo, soilCards, locale, t, speak, speakBusy, setPage, selectPlot } = useFarm();
   const bn = locale === 'bn';
   const say = (en, bengali) => bn ? bengali : en;
   const fields = state.fields || [];
@@ -50,7 +50,7 @@ export default function GrowingPage() {
 
   async function select(next) {
     setSwitching(true);
-    try { await runTurn('select', { slot: next }, { speakReply: false }); }
+    try { await selectPlot(next); }
     finally { setSwitching(false); }
   }
 

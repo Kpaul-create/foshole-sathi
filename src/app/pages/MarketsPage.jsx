@@ -176,9 +176,9 @@ function Directory({ slot }) {
 }
 
 export default function MarketsPage() {
-  const { state, locale, t, geo, setPage } = useFarm();
+  const { state, locale, selectPlot: setSlot, t, geo, setPage } = useFarm();
   const fields = state.fields || [];
-  const [slot, setSlot] = useState(state.active ?? fields[0]?.slot ?? 0);
+  const slot = state.active;
   const field = fields.find((entry) => entry.slot === slot);
   const en = locale === 'en';
   return <section className="workspace-page markets-page">

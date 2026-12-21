@@ -11,10 +11,46 @@ const DRAIN = ['poor', 'moderate', 'good', 'unknown'];
 const MOIST = ['dry', 'moist', 'wet', 'unknown'];
 const EMPTY = { soilType: 'other', color: '', texture: '', ph: '', drainage: 'unknown', organicMatter: 'unknown', moisture: 'unknown', notes: '' };
 
+function MappedSoil({slot, locale}) {
+  const {boundary, activeField, setPage, speak} = useFarm();
+  const [estimate, setEstimate] = useState();
+  const [retry, setRetry] = useState(0);
+  const bn = locale === 'bn';
+  useEffect(() => {
+    if (!boundary) return;
+    const ctrl = new AbortController();
+    setEstimate(undefined);
+    api('/api/growing?slot=' + slot, {signal:ctrl.signal})
+      .then(data => { if (!ctrl.signal.aborted) setEstimate(data.estimate ?? null); })
+      .catch(() => { if (!ctrl.signal.aborted) setEstimate(null); });
+    return () => ctrl.abort();
+  }, [slot, boundary?.updatedAt, retry]);
+  if (!boundary) return <button className="secondary-button" type="button" onClick={()=>setPage('map')}>
+    {bn ? 'মাটি জানতে সীমানা আঁকুন' : 'Draw a boundary for a soil estimate'}</button>;
+  const parts = estimate ? [[estimate.clay,'Clay','কাদা'],[estimate.silt,'Silt','পলি'],[estimate.sand,'Sand','বালি']] : [];
+  const spoken = estimate && [activeField.name, bn?'মানচিত্রের অনুমান':'Map estimate',
+    estimate.texture[locale], ...parts.map(p=>p[bn?2:1]+' '+p[0]+'%')].join('. ');
+  return <section className="soil-estimate">
+    <header><strong>{bn?'মানচিত্রের অনুমান':'Map estimate'} · {activeField.name}</strong>
+      <span>{boundary.areaHa} ha</span></header>
+    {estimate === undefined ? <p role="status">{bn?'মাটির তথ্য আসছে…':'Checking SoilGrids…'}</p>
+      : estimate ? <>
+        <h2>{estimate.texture[locale]}</h2>
+        <div className="texture-strip" aria-hidden="true">{parts.map(([value,name])=>
+          <i key={name} style={{flex:value}}/>)}</div>
+        <div className="texture-legend">{parts.map(([value,en,bengali])=>
+          <span key={en}>{bn?bengali:en} {value}%</span>)}</div>
+        <small>SoilGrids · 0–5 cm · {bn?'২৫০ মিটার এলাকার অনুমান। নিজের পরীক্ষাকে অগ্রাধিকার দিন।':'250 m grid. Use your own soil test first.'}</small>
+        <button type="button" className="icon-button" aria-label={t(locale,'hear')} onClick={()=>speak(spoken,locale)}><Volume2 size={18}/></button>
+      </> : <button type="button" className="secondary-button" onClick={()=>setRetry(n=>n+1)}>
+        {bn?'মাটির অনুমান পাওয়া যায়নি। আবার দেখুন':'Estimate unavailable. Retry'}</button>}
+  </section>;
+}
+
 export default function SoilPage() {
-  const { state, locale, soilCards, refreshSoil, setNotice, speak, autoSpeak } = useFarm();
+  const { state, locale, selectPlot: setSlot, soilCards, refreshSoil, setNotice, speak, autoSpeak } = useFarm();
   const fields = state.fields || [];
-  const [slot, setSlot] = useState(state.active ?? fields[0]?.slot ?? 0);
+  const slot = state.active;
   const [form, setForm] = useState(EMPTY);
   const [saved, setSaved] = useState(null);
   const card = soilCards?.[slot];
@@ -57,6 +93,7 @@ export default function SoilPage() {
 
   return <section className="workspace-page">
     <PageHeader icon={Layers} title={t(locale, 'soilTitle')} subtitle={t(locale, 'soilSub')} />
+    {fields.length > 0 && <MappedSoil slot={slot} locale={locale}/>}
     {!fields.length ? <Empty icon={Sprout}>{t(locale, 'setupSub')}</Empty> : <div className="workspace-grid">
       <form className="workspace-form" onSubmit={submit}>
         <h2>{t(locale, 'selectPlot')}</h2>
@@ -93,7 +130,7 @@ export default function SoilPage() {
             onClick={() => speak(reading.notes.map((note) => locale === 'bn' ? note.text_bn : note.text_en).join(' '), locale)}>
             <Volume2 size={17} />{t(locale, 'hear')}
           </button>
-        </> : <Empty icon={Droplets}>{t(locale, 'soilSub')}</Empty>}
+        </> : <Empty icon={Droplets}>{locale==='bn'?'নিজের পরীক্ষার ফল এখানে দেখুন।':'Your own soil readings will appear here.'}</Empty>}
       </div>
     </div>}
   </section>;

@@ -5,7 +5,7 @@ import { api } from '../lib.js';
 import { PageHeader } from '../ui.jsx';
 
 export default function WeatherPage() {
-  const { state, locale, t, sendAction, geo, soilCards, setPage, runTurn, speak, chatBusy } = useFarm();
+  const { state, locale, t, sendAction, geo, soilCards, setPage, selectPlot, speak, chatBusy } = useFarm();
   const fields = state.fields || [];
   const slot = state.active ?? fields[0]?.slot ?? 0;
   const field = fields.find((entry) => entry.slot === slot);
@@ -30,7 +30,7 @@ export default function WeatherPage() {
 
   async function select(next) {
     setSwitching(true);
-    try { await runTurn('select', { slot: next }, { speakReply: false }); }
+    try { await selectPlot(next); }
     finally { setSwitching(false); }
   }
 
@@ -40,7 +40,7 @@ export default function WeatherPage() {
     t('humidity'), value(data.humidity, '%'), t('rain'), value(data.precipitation, ' mm'),
     t('wind'), value(data.wind, ' km/h')].join('. ');
   return <section className="workspace-page">
-    <PageHeader icon={CloudSun} title={t('weatherTitle')} subtitle={t('weatherSub')}
+    <PageHeader icon={CloudSun} title={t('weatherTitle')} subtitle={boundary ? `${field.name} · ${field.crop} · ${boundary.areaHa} ha` : t('weatherSub')}
       actions={<>
         {!!fields.length && <select className="header-select" value={slot} aria-label={t('selectPlot')}
           disabled={switching || fields.length < 2} onChange={(event) => select(Number(event.target.value))}>

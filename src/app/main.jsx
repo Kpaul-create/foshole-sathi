@@ -11,7 +11,7 @@ import './style.css';
 import './polish.css';
 import './appearance.css';
 
-import { FarmContext } from './context.js';
+import { FarmContext, useFarm } from './context.js';
 import { t as translate } from './i18n.js';
 import { api, isQuestion, isSmallTalk, useVoice } from './lib.js';
 import { Brand, IconButton, LanguageSwitch, MicControl, SpotlightCard } from './ui.jsx';
@@ -214,6 +214,9 @@ function FarmDetailsPanel({ profile, locale, onSave, onClose, changeLocale, auto
     document.documentElement.dataset.theme = value;
     localStorage.setItem('sathi-theme', value);
   }
+  const {geo, state} = useFarm();
+  const mapped = state.fields.filter(field => geo[field.slot]);
+  const mappedHa = mapped.reduce((sum,field)=>sum+geo[field.slot].areaHa,0);
   const [form, setForm] = useState({
     areaValue: profile?.area_value ?? '', areaUnit: profile?.area_unit || 'acre',
     areaWords: profile?.area_words || '', language: locale,
@@ -248,6 +251,10 @@ function FarmDetailsPanel({ profile, locale, onSave, onClose, changeLocale, auto
       <DeviceAccess bn={bn}/>
       <form className="workspace-form" onSubmit={submit}>
         <h3>{bn?'খামার ও এআই':'Farm & AI'}</h3>
+        {mapped.length>0 && <p className="mapped-total">
+          {bn?'মানচিত্রে মোট':'Mapped total'} · {Number(mappedHa.toFixed(4))} ha
+          <small>{mapped.length}/{state.fields.length} {bn?'জমির সীমানা আঁকা হয়েছে':'plots mapped'} · {bn?'আপনার নিজের মাপ আলাদা থাকবে।':'Your own farm measurement stays separate.'}</small>
+        </p>}
         <label>{translate(locale,'area')}<div className="inline-fields">
           <input type="number" min="0.01" max="100000" step="any" value={form.areaValue}
             onChange={(event) => setForm({ ...form, areaValue: event.target.value })} />
@@ -275,6 +282,7 @@ function App() {
   const [locale, setLocale] = useState(() => localStorage.getItem('sathi-language') || 'bn');
   const [page, setPage] = useState(() => new URLSearchParams(location.search).get('view') === 'plan' ? 'plan' : 'farm');
   const [sidebar, setSidebar] = useState(false);
+  React.useLayoutEffect(() => { window.scrollTo({top:0, behavior:'instant'}); }, [page]);
   const [farmProfile, setFarmProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -287,6 +295,10 @@ function App() {
   const [damageSlot, setDamageSlot] = useState(null);
   const [notice, setNotice] = useState('');
   const [geo, setGeo] = useState({});
+  const [switching, setSwitching] = useState(false);
+  const selecting = useRef(false);
+  const latestGeo = useRef(geo);
+  latestGeo.current = geo;
   const [soilCards, setSoilCards] = useState({});
   const [scans, setScans] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -308,6 +320,7 @@ function App() {
     try {
       const startRevision=geoRevision.current;
       const response = await api('/api/session');
+      if (response.signedIn && stateRef.current?.version > response.version) return;
       if (response.bootstrap) {
         const {farm, geometry, tasks} = response.bootstrap;
         setFarmProfile(farm);
@@ -328,6 +341,9 @@ function App() {
   const geoRevision = useRef(0);
   const commitBoundary = useCallback((slot, saved) => {
     ++geoRevision.current;
+    if (stateRef.current?.active === slot) {
+      setChat([{role:'agent', text:stateRef.current.reply}]);
+    }
     setGeo(old => {
       const updated = {...old};
       if (saved) updated[slot] = saved;
@@ -364,9 +380,9 @@ function App() {
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   useEffect(() => {
     if (!state?.signedIn) return;
-    if (['fields','map','soil','growing','reports'].includes(page)) refreshSoil();
+    if (['fields','map','soil','growing','weather','reports'].includes(page)) refreshSoil();
     if (['map','scans','reports'].includes(page)) refreshScans();
-    if (['map','tasks','reports'].includes(page)) refreshTasks();
+    if (['farm','map','tasks','reports'].includes(page)) refreshTasks();
   }, [page, state?.signedIn, refreshSoil, refreshScans, refreshTasks]);
   useEffect(() => {
     if (state?.signedIn && state.reply && !greeted.current) {
@@ -453,13 +469,16 @@ function App() {
   useEffect(() => {
     if (!state?.signedIn) return;
     const check = async () => {
-      if (document.hidden || chatBusyRef.current || profileOpen) return;
+      if (document.hidden || chatBusyRef.current || selecting.current || profileOpen) return;
       try {
         const now = await api('/api/changes');
         const last = stateRef.current;
         if (now.version !== last.version || now.day !== last.day || now.language !== last.language) {
           greeted.current = false;
           await refresh();
+        } else if (now.boundaries && (Object.keys(now.boundaries).length !== Object.keys(latestGeo.current).length ||
+            Object.entries(now.boundaries).some(([slot, rev]) => latestGeo.current[slot]?.updatedAt !== rev))) {
+          await refreshGeo();
         }
       } catch (error) {
         if (error.message === 'signed_out') window.location.reload();
@@ -469,7 +488,7 @@ function App() {
     const interval = window.setInterval(check, 120000);
     window.addEventListener('focus', check);
     return () => { window.clearInterval(interval); window.removeEventListener('focus', check); };
-  }, [state?.signedIn, profileOpen, refresh, locale]);
+  }, [state?.signedIn, profileOpen, refresh, refreshGeo, locale]);
 
   useEffect(() => {
     if (!notice) return;
@@ -501,6 +520,7 @@ function App() {
       const next = await api('/api/turn', { method: 'POST', body: JSON.stringify({
         op, version: stateRef.current?.version, language: locale, ...extra,
       }) });
+      if (stateRef.current?.active !== next.active || op === 'profile') setChat([]);
       stateRef.current = { signedIn: true, ...next };
       setState(stateRef.current);
       if (options.speakReply !== false && autoSpeakRef.current) speak(next.reply, locale);
@@ -522,6 +542,44 @@ function App() {
       return false;
     }
   }, [refresh, speak, locale]);
+
+  // Commit one server-confirmed selection before any tool can use the new plot.
+  const selectPlot = useCallback(async slot => {
+    if (selecting.current) return false;
+    if (chatBusyRef.current) {
+      setNotice(locale==='bn'?'উত্তর আসা পর্যন্ত অপেক্ষা করুন।':'Wait for the current answer before switching plots.');
+      return false;
+    }
+    if (stateRef.current.active === slot) return true;
+    selecting.current = true;
+    setSwitching(true);
+    stopSpeaking();
+    try {
+      const next = await runTurn('select', {slot}, {speakReply:false});
+      if (!next) return false;
+      setChat([{role:'agent', text:next.reply}]);
+      return next.active === slot;
+    } finally {
+      selecting.current = false;
+      setSwitching(false);
+    }
+  }, [runTurn, stopSpeaking, locale]);
+
+  const askPlot = useCallback(async (question, signal) => {
+    const {active, version} = stateRef.current;
+    const revision = latestGeo.current[active]?.updatedAt ?? null;
+    try {
+      const reply = await api('/api/agent', {method:'POST', signal, body:JSON.stringify({
+        question, language:locale, selection:{slot:active, version, revision},
+      })});
+      if (stateRef.current.active !== active || (latestGeo.current[active]?.updatedAt ?? null) !== revision)
+        throw Error('stale');
+      return reply;
+    } catch (error) {
+      if (error.message === 'stale') await refresh();
+      throw error;
+    }
+  }, [locale, refresh]);
 
   const appendChat = useCallback((message) => setChat((old) => [...old, message]), []);
 
@@ -565,7 +623,7 @@ function App() {
     setChatBusy(true);
     setNotice('');
     try {
-      const answer = await api('/api/agent', { method: 'POST', body: JSON.stringify({ question: text, language: locale }) });
+      const answer = await askPlot(text);
       appendChat({
         role: 'agent', text: answer.reply, action: answer.action, when: answer.when,
         evidence: answer.evidence, offline: answer.offline,
@@ -583,7 +641,7 @@ function App() {
       chatBusyRef.current = false;
       setChatBusy(false);
     }
-  }, [appendChat, sendAction, speak, locale, t, damageSlot, refreshTasks]);
+  }, [appendChat, sendAction, speak, locale, t, damageSlot, refreshTasks, askPlot]);
 
   const capture = useVoice((text) => sendChat(text), 'report', locale);
   const voice = { ...capture, start: () => { stopSpeaking(); capture.start(); } };
@@ -629,7 +687,12 @@ function App() {
     });
   };
 
+  const activeField = state.fields.find(f => f.slot === state.active);
+  const boundary = geo[state.active];
+  const plotKey = JSON.stringify([state.active, boundary?.updatedAt, activeField?.name, activeField?.crop, activeField?.season]);
+  const plotTasks = tasks.filter(task => task.slot == null || task.slot === state.active);
   const value = {
+    activeField, boundary, selectPlot, askPlot, switching, plotTasks,
     damageSlot, setDamageSlot, state, locale, t, setNotice, speak, speakBusy: speechBusy, runTurn, voice,
     chat, chatBusy, sendChat, sendAction, autoSpeak, toggleAutoSpeak,
     farmProfile, geo, refreshGeo, commitBoundary, soilCards, refreshSoil, scans, refreshScans,
@@ -638,16 +701,16 @@ function App() {
   };
 
   let content;
-  if (page === 'farm') content = <FarmPage />;
+  if (page === 'farm') content = <FarmPage key={state.active} />;
   else if (page === 'fields') content = <FieldsPage onAdd={() => { setNewProfile(true); setProfileOpen(true); }} />;
   else if (page === 'map') content = <MapPage />;
   else if (page === 'plan') content = <PlotPage />;
-  else if (page === 'soil') content = <SoilPage />;
+  else if (page === 'soil') content = <SoilPage key={plotKey} />;
   else if (page === 'growing') content = <GrowingPage />;
   else if (page === 'fuel') content = <FuelPage />;
   else if (page === 'markets') content = <MarketsPage />;
-  else if (page === 'scans') content = <ScansPage />;
-  else if (page === 'advisory') content = <AdvisorPage />;
+  else if (page === 'scans') content = <ScansPage key={plotKey} />;
+  else if (page === 'advisory') content = <AdvisorPage key={plotKey} />;
   else if (page === 'weather') content = <WeatherPage />;
   else if (page === 'stores') content = <InventoryPage />;
   else if (page === 'reports') content = <ReportsPage />;
@@ -680,7 +743,7 @@ function App() {
             </button>)}
           </div>)}
         </aside>
-        <div className="content-area"><React.Suspense fallback={<p role="status">{t('loading')}</p>}>
+        <div className="content-area" aria-busy={switching} inert={switching} data-plot={activeField?.slot}><React.Suspense fallback={<p role="status">{t('loading')}</p>}>
           {content}
         </React.Suspense></div>
       </div>
@@ -692,6 +755,7 @@ function App() {
     {modal === 'memory' && <MemoryPanel data={memory} onClose={() => setModal('')} locale={locale} speak={speak} />}
     {modal === 'log' && <LogPanel calls={callLog} onClose={() => setModal('')} locale={locale} />}
     {modal === 'telegram' && <TelegramPanel onClose={() => setModal('')} speak={speak} locale={locale} />}
+    {switching && <p className="workspace-notice" role="status">{locale==='bn'?'জমি বদল হচ্ছে…':'Switching plots…'}</p>}
     {notice && <p className="workspace-notice" role="status">{notice}</p>}
   </FarmContext.Provider>;
 }

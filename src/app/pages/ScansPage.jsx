@@ -6,9 +6,9 @@ import { t } from '../i18n.js';
 import { ConfidenceBar, Empty, PageHeader } from '../ui.jsx';
 
 export default function ScansPage() {
-  const { state, locale, scans, refreshScans, setNotice, speak, autoSpeak } = useFarm();
+  const { state, locale, selectPlot: setSlot, scans, refreshScans, setNotice, speak, autoSpeak } = useFarm();
   const fields = state.fields || [];
-  const [slot, setSlot] = useState(state.active ?? fields[0]?.slot ?? 0);
+  const slot = state.active;
   const photo = useRef(null);
   const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
@@ -65,9 +65,7 @@ export default function ScansPage() {
       <form className="workspace-form" onSubmit={upload}>
         <h2>{t(locale, 'uploadPhoto')}</h2>
         <label>{t(locale, 'selectPlot')}
-          <select value={slot} disabled={busy} onChange={(event) => {
-            setSlot(Number(event.target.value)); setResult(null); clearPhoto(); setNotice('');
-          }}>
+          <select value={slot} disabled={busy} onChange={(event) => setSlot(Number(event.target.value))}>
             {fields.map((field) => <option value={field.slot} key={field.slot}>{field.name} · {field.crop}</option>)}
           </select>
         </label>

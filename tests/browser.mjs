@@ -77,21 +77,95 @@ try {
   await context.setOffline(false);
   console.log('Resuming');const saved=await submit('geo/0',()=>el('.map-tool.primary').click());
   assert.equal(saved.geometry.length,4);
-  await el('.live-plan .budget').waitFor();
+  await el('.boundary-summary').waitFor();
+  assert((await el('.boundary-summary').innerText()).includes(saved.areaHa+' ha'));
+  assert.equal(await page.locator('.live-plan').count(),0);
   await nav('Plot plan');
-  await el('.quote-list strong').waitFor();
+  await el('.plan-market strong').waitFor();
+  assert.equal(await page.locator('.commodity-pick').count(),0);
   await nav('Markets');
   await el('.commodity-pick select').selectOption('tomato');
   await el('.quote-list strong').waitFor();
   await page.setViewportSize({width:390,height:844});
   await fits();
   await nav('Plot plan');
-  await el('.quote-list strong').waitFor();
+  await el('.plan-market strong').waitFor();
   await fits();
   await settings();
   await page.getByRole('switch',{name:'Dark mode'}).click();
   await el('.preferences .sheet-head button').click();
   await fits();
+  if (process.env.CHECK_SYNC==='1') {
+    await page.setViewportSize({width:1120,height:870});
+    await nav('Dashboard');
+    assert((await el('.dashboard-area').innerText()).includes(saved.areaHa+' ha'));
+    await el('.add-field').click();
+    for(const [key,v] of Object.entries({name:'Canal field',crop:'alu',season:'winter',soil:'loam',sown:'yesterday',stage:'growing',sownDate:date}))
+      await el('#profile-'+key).fill(v);
+    await el('.stage-options button:nth-child(2)').click();
+    await submit('turn',()=>el('.save-profile').click());
+    await nav('Map');
+    await el('.map-tool.primary').click();
+    for(const pt of ['22.433,88.511','22.433,88.512','22.434,88.512','22.434,88.511']){
+      await el('.map-location-form input').fill(pt);
+      await el('.map-location-form button').click();
+    }
+    const second=await submit('geo/1',()=>el('.map-tool.primary').click());
+    assert.notEqual(saved.areaHa,second.areaHa);
+    const active=async slot=>page.locator('.content-area[data-plot="'+slot+'"]:not([inert])').waitFor();
+    await active(1);
+    await el('.map-location-form input').fill(saved.centerLat+','+saved.centerLon);
+    await el('.map-location-form button').click();
+    await canvas.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(900);
+    const frame=await canvas.boundingBox();
+    await submit('turn',()=>canvas.click({position:{x:frame.width/2,y:frame.height/2}}));
+    await active(0);
+    console.log('Polygon selected');
+    const switchIn=async (name,selector,from,to)=>{
+      await nav(name);
+      const picker=el(selector);
+      await picker.waitFor();
+      assert.equal(await picker.inputValue(),String(from),name);
+      await submit('turn',()=>picker.selectOption(String(to)));
+      await active(to);
+      assert.equal(await el(selector).inputValue(),String(to),name);
+      console.log(name,'selected',to);
+    };
+    await switchIn('Fuel','.fuel-form select',0,1);
+    await el('.fuel-mapped').waitFor();
+    await switchIn('Markets','.markets-page .header-select',1,0);
+    await switchIn('Soil','.workspace-form select',0,1);
+    await el('.texture-strip').waitFor();
+    assert((await el('.soil-estimate').innerText()).includes(second.areaHa+' ha'));
+    await switchIn('Leaf scans','.workspace-form select',1,0);
+    await nav('Advisory');
+    await el('.chat-compose textarea').fill('What is the area?');
+    const answer=await submit('agent',()=>el('.chat-compose button[type=submit]').click());
+    assert.equal(answer.slot,0);
+    assert(answer.reply.includes(String(saved.areaHa)));
+    await submit('tasks',()=>el('.chat-actions .secondary-button').click());
+    await switchIn('Tasks','.plot-filter select',0,1);
+    assert.equal(await page.locator('.task-row').count(),0);
+    await nav('Reports');
+    await el('.report-row').waitFor();
+    assert(!(await el('.report-list').innerText()).includes('Green field'));
+    await nav('Growing guide');
+    await el('.grow-focus').waitFor();
+    assert((await el('.grow-focus').innerText()).includes('Canal field'));
+    await nav('Stores');
+    assert.equal(await el('.plot-filter select').inputValue(),'1');
+    await nav('Weather');
+    await el('.weather-now').waitFor();
+    assert((await el('.workspace-heading').innerText()).includes(second.areaHa+' ha'));
+    await page.reload();
+    await active(1);
+    assert((await el('.dashboard-area').innerText()).includes(second.areaHa+' ha'));
+    await settings();
+    assert((await el('.mapped-total').innerText()).includes('2/2'));
+    await page.keyboard.press('Escape');
+    console.log('Two plots, map, AI, task filtering and reload passed');
+  }
   if (process.env.CHECK_LEAF==='1') {
     // Smoke-test the exact browser model artifact. A colour swatch checks the
     // runtime, never disease accuracy. No test image is stored in a farm.

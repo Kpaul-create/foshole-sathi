@@ -8,7 +8,7 @@ import { t as translate } from '../i18n.js';
 
 export default function FarmPage() {
   const {
-    state, locale, farmProfile, geo, tasks, chat, chatBusy, sendChat, sendAction,
+    state, locale, geo, plotTasks: tasks, chat, chatBusy, sendChat, sendAction,
     voice, speak, setPage, setProfileOpen, setNewProfile,
     autoSpeak, toggleAutoSpeak, damageSlot, setDamageSlot,
   } = useFarm();
@@ -74,7 +74,8 @@ export default function FarmPage() {
         <span className="chip"><Clock3 size={14} />{state.day}</span>
         {field && <button className="chip" type="button" disabled={busy} onClick={() => setPage('fields')}>
           <Leaf size={14} />{field.name} · {field.crop}<ChevronRight size={14} /></button>}
-        {farmProfile?.area_words && <span className="chip"><Map size={14} />{farmProfile.area_words}</span>}
+        {field && geo[field.slot] && <button className="chip dashboard-area" type="button" onClick={() => setPage('map')}>
+          <Map size={14} />{geo[field.slot].areaHa} ha</button>}
       </div>
     </header>
 

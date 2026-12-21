@@ -34,6 +34,25 @@ def test_two_automatic_plans():
                 assert plan['soil']['located'] and not plan['reports']
                 assert abs(plan['weather']['location']['lat']-y)<.002
             assert plans[0]['area']!=plans[1]['area']
+            changes=request(c,'changes')
+            assert changes['boundaries']=={str(i):p['revision'] for i,p in enumerate(plans)}
+            def lookup(slot):
+                return dict(question='What is the area?',language='en',
+                            selection=dict(slot=slot,version=state['version'],revision=plans[slot]['revision']))
+            previous=lookup(1)
+            answer=request(c,'agent','POST',previous)
+            assert answer['slot']==1 and str(plans[1]['area']) in answer['reply']
+            state=request(c,'turn','POST',dict(op='select',slot=0,version=state['version']))
+            assert request(c,'session')['active']==0
+            assert c.post('/api/agent',json=previous).status_code==409
+            invalid=lookup(0)
+            invalid['selection']['revision']=plans[1]['revision']
+            assert c.post('/api/agent',json=invalid).status_code==409
+            answer=request(c,'agent','POST',lookup(0))
+            assert answer['slot']==0 and str(plans[0]['area']) in answer['reply']
+            named=request(c,'agent','POST',{**lookup(0),'question':'What is the area of North test?'})
+            assert named['slot']==1 and str(plans[1]['area']) in named['reply']
+            assert request(c,'session')['active']==0
             assert c.get('/api/markets?prices=true&slot=0&commodity=anything').status_code==422
             payload=dict(purpose='plot_plan',slot=0,revision=plans[0]['revision'],language='en')
             assert c.post('/api/agent',json=payload).status_code==403

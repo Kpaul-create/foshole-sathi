@@ -426,7 +426,8 @@ def session(request: Request):
 def changes(request: Request):
     current = account_from(request)
     return {"version": current.version, "day": current.day.isoformat(),
-            "language": farms.profile(current.uid)["language"]}
+            "language": farms.profile(current.uid)["language"],
+            "boundaries": {str(slot): row["updatedAt"] for slot, row in farms.geometry(current.uid).items()}}
 
 
 @app.post("/api/onboard")
@@ -928,7 +929,7 @@ async def _telegram_photo(message, sender, token):
     return await asyncio.to_thread(_telegram_scan, uid, data)
 
 
-async def run_agent(uid, question, language, *, plan_slot=None, revision=None):
+async def run_agent(uid, question, language, *, plan_slot=None, revision=None, selection=None):
     """Answer one question with the agent tools over this farmer's own records."""
     if not isinstance(question, str) or not question.strip() or len(question) > 1200 or language not in ("en", "bn"):
         raise Problem("question")
@@ -963,9 +964,13 @@ async def run_agent(uid, question, language, *, plan_slot=None, revision=None):
             return {"items": farms.inventory(uid)}
 
         def get_tasks():
-            return {"tasks": farms.tasks(uid)}
+            active = context["active_plot"]
+            slot = active["slot"] if active else None
+            return {"tasks": [row for row in farms.tasks(uid) if row["slot"] in (None, slot)]}
 
         def save_task(title, detail="", due="", slot=None):
+            if slot is None and context["active_plot"]:
+                slot = context["active_plot"]["slot"]
             with accounts.lock(uid):
                 current = accounts.get(uid)
                 if slot is not None:
@@ -989,9 +994,17 @@ async def run_agent(uid, question, language, *, plan_slot=None, revision=None):
     def prepare_context():
         with accounts.lock(uid):
             current = accounts.get(uid)
+            if selection is not None:
+                point = farms.geometry(uid).get(current.active)
+                if (type(selection.get("slot")) is not int or selection["slot"] != current.active
+                        or selection.get("version") != current.version
+                        or selection.get("revision") != (point and point["updatedAt"])):
+                    raise Problem("stale", 409)
             state = inspect(current, publish, cue=question, include_briefing=True)
             active = next((f for f in state["fields"] if f["slot"] == current.active), None)
-            named = [f for f in state["fields"] if f["name"].casefold() in question.casefold()]
+            import re
+            named = [f for f in state["fields"]
+                     if re.search(r"(?<!\w)" + re.escape(f["name"].casefold()) + r"(?!\w)", question.casefold())]
             if plan_slot is not None:
                 owned_slot(current, plan_slot)
                 point = farms.geometry(uid).get(plan_slot)
@@ -1007,13 +1020,14 @@ async def run_agent(uid, question, language, *, plan_slot=None, revision=None):
         return {
             "gemini_allowed": bool(farms.profile(uid)["gemini_allowed"]),
             "active_plot": active, "soil": farms.soil(uid, active["slot"]) if active else None,
-            "plots": state["fields"], "current_step": state["step"],
-            "recent_notes": [{"date": e["date"], "words": e["words"]} for e in state["events"][-8:]],
+            "plots": state["fields"], "current_step": state["step"] if state["field"] == active else None,
+            "recent_notes": [{"date": e["date"], "words": e["words"]} for e in state["events"]
+                             if active and e["slot"] == active["slot"]][-8:],
             "briefing": state.get("briefing", "")[:900],
         }
 
-    tools = build_tools()
     context = await asyncio.to_thread(prepare_context)
+    tools = build_tools()
     if plan_slot is not None:
         if not context["gemini_allowed"]:
             raise Problem("gemini_consent", 403)
@@ -1023,14 +1037,15 @@ async def run_agent(uid, question, language, *, plan_slot=None, revision=None):
     await enriched_context(farms, uid, question, context, revision=revision if plan_slot is not None else None)
     exact = local_answer(question, language, context)
     if exact:
-        return exact
+        return {**exact, "slot": context["active_plot"]["slot"]}
     if plan_slot is not None:
         tools = {key: tools[key] for key in ("refresh_briefing", "recall_memory")}
     answer = await agent_answer(question, language, context, tools)
     if plan_slot is not None:
         if farms.geometry(uid).get(plan_slot, {}).get("updatedAt") != revision:
             raise Problem("map_changed", 409)
-        answer["slot"] = plan_slot
+    if context["active_plot"]:
+        answer["slot"] = context["active_plot"]["slot"]
     return answer
 
 
@@ -1505,7 +1520,10 @@ async def agent(request: Request, payload: dict):
                "or a small next-season trial using the soil, weather and West Bengal market reports. "
                "If unsuitable or uncertain, explain the main constraint. No orders are implied by prices.")
         return await run_agent(uid, cue, language, plan_slot=payload["slot"], revision=payload.get("revision"))
-    return await run_agent(uid, question, language)
+    selection = payload.get("selection") if isinstance(payload, dict) else None
+    if selection is not None and not isinstance(selection, dict):
+        raise Problem("field")
+    return await run_agent(uid, question, language, selection=selection)
 
 
 def _plot_input(request, slot):

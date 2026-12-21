@@ -240,9 +240,9 @@ function PlotPlanner({ field, fields, setSlot, area, bn }) {
 }
 
 export default function FuelPage() {
-  const { state, locale, geo, speak, setPage } = useFarm();
+  const { state, locale, selectPlot: setSlot, geo, speak, setPage } = useFarm();
   const fields = state.fields || [];
-  const [slot, setSlot] = useState(state.active ?? fields[0]?.slot);
+  const slot = state.active;
   const field = fields.find((item) => item.slot === slot) || fields[0];
   const area = geo?.[field?.slot]?.areaHa;
   const bn = locale === 'bn';

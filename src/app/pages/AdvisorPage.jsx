@@ -6,12 +6,14 @@ import { t } from '../i18n.js';
 import { MicControl, PageHeader } from '../ui.jsx';
 
 export default function AdvisorPage() {
-  const { locale, setNotice, speak, refreshTasks, state, autoSpeak, runTurn, geo } = useFarm();
+  const { locale, setNotice, speak, refreshTasks, state, autoSpeak, selectPlot, askPlot, geo } = useFarm();
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const end = useRef(null);
   const asking = useRef(false);
+  const pending = useRef(null);
+  React.useEffect(() => () => pending.current?.abort(), []);
   const latest = messages[messages.length - 1];
   const playback = (message) => [message.reply, message.action, message.when].filter(Boolean).join(' ');
 
@@ -22,15 +24,17 @@ export default function AdvisorPage() {
     setBusy(true);
     setQuestion('');
     setMessages((old) => [...old, { role: 'farmer', text }]);
+    const controller = new AbortController();
+    pending.current = controller;
     try {
-      const answer = await api('/api/agent', {
-        method: 'POST', body: JSON.stringify({ question: text, language: locale }),
-      });
-      setMessages((old) => [...old, { role: 'agent', ...answer, locale, slot: state.active }]);
+      const answer = await askPlot(text, controller.signal);
+      if (controller.signal.aborted) return;
+      setMessages((old) => [...old, { role: 'agent', ...answer, locale, slot: answer.slot ?? state.active }]);
       window.setTimeout(() => end.current?.scrollIntoView({ behavior: 'smooth' }), 60);
       if (autoSpeak) speak(playback(answer), locale);
       await refreshTasks();
     } catch (caught) {
+      if (controller.signal.aborted) return;
       const message = caught.message === 'gemini_unavailable'
         ? (locale === 'bn' ? 'পরামর্শ সংযোগ হচ্ছে না—আবার চেষ্টা করুন।' : 'The advisory service is unavailable. Try again.')
         : t(locale, 'sendError');
@@ -70,12 +74,7 @@ export default function AdvisorPage() {
     {state.fields.length > 0 && <div className="plot-context">
       <label>{t(locale,'selectPlot')}
         <select className="header-select" value={state.active} disabled={busy || voice.recording || voice.busy}
-          onChange={async e => {
-            const next = Number(e.target.value);
-            if (await runTurn('select', {slot: next}, {speakReply:false})) {
-              setMessages([]); setQuestion('');
-            }
-          }}>
+          onChange={e => selectPlot(Number(e.target.value))}>
           {state.fields.map(f => <option value={f.slot} key={f.slot}>{f.name} · {f.crop}</option>)}
         </select>
       </label>

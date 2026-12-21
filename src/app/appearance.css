@@ -120,3 +120,28 @@ body,.app-shell,.dashboard-title h2,.onboard-content h1,.leaflet-container,.map-
 .welcome .access-panel {justify-content:center}
 .centre-target {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;color:white;font:36px/1 Arial;z-index:450;text-shadow:0 1px 4px black,0 0 3px black}
 .app-shell :focus-visible,.sheet :focus-visible,.welcome :focus-visible {outline:3px solid #bf8013;outline-offset:3px}
+
+/* Plot-specific views */
+.plot-filter,.boundary-summary,.soil-estimate header,.texture-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.plot-filter{margin-bottom:16px;color:var(--muted)}
+.plot-filter .header-select{max-width:100%;min-width:0}
+.boundary-summary,.soil-estimate,.mapped-total{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;overflow-wrap:anywhere}
+.boundary-summary,.soil-estimate header{justify-content:space-between}
+.boundary-summary>div{flex:1 1 235px}
+.boundary-summary p,.texture-legend{margin:6px 0;font-variant-numeric:tabular-nums}
+.boundary-summary strong,.soil-estimate h2{font-size:1.35rem}
+.boundary-summary small,.soil-estimate small,.mapped-total small{font-size:.94rem;line-height:1.4;color:var(--muted)}
+.mapped-total small{display:block}
+.boundary-pick{display:grid;flex:1;gap:3px;text-align:left;border:0;background:none;color:inherit;min-height:44px;min-width:0;overflow-wrap:anywhere;padding:4px}
+.boundary-row .boundary-pick strong{font-size:1.06rem}
+.boundary-row .boundary-pick small{font-size:.95rem}
+.boundary-row:has([aria-pressed=true]){border-color:var(--forest);box-shadow:inset 4px 0 var(--forest)}
+.soil-estimate{margin:0 0 18px}
+.soil-estimate h2{margin:12px 0}
+.texture-strip{display:flex;height:14px;border-radius:20px;overflow:hidden;gap:2px}
+.texture-strip i:first-child{background:#935131}
+.texture-strip i:nth-child(2){background:#bf8453}
+.texture-strip i:last-child{background:#ebc68c}
+.texture-legend{justify-content:space-between;gap:5px}
+.chat-head-chips button.chip.dashboard-area{display:inline-flex}
+[data-theme=dark] .boundary-row{background:var(--panel)}

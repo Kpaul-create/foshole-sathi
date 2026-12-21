@@ -36,7 +36,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => (
 ));
 
 export default function MapPage() {
-  const { state, locale, geo, commitBoundary, speak, soilCards, scans, tasks, setNotice, runTurn, setPage } = useFarm();
+  const { state, locale, geo, commitBoundary, speak, soilCards, scans, tasks, setNotice, selectPlot, setPage } = useFarm();
   const fields = state.fields || [];
   const [editingSlot, setEditingSlot] = useState(null);
   const slot = editingSlot ?? state.active ?? fields[0]?.slot ?? 0;
@@ -125,9 +125,10 @@ export default function MapPage() {
           <dt>${t(locale, 'tasks')}</dt><dd>${openTasks}</dd>
         </dl>
       </div>`);
+      if (item.slot !== slot) polygon.on('click', () => selectPlot(item.slot));
       polygon.addTo(shapes.current);
     });
-  }, [geo, state.fields, soilCards, scans, tasks, slot, isDrawing, en, locale]);
+  }, [geo, state.fields, soilCards, scans, tasks, slot, isDrawing, en, locale, selectPlot]);
 
   useEffect(() => { drawFields(); }, [drawFields]);
 
@@ -178,7 +179,7 @@ export default function MapPage() {
     if (busy || isDrawing) return;
     setBusy(true);
     try {
-      if (target !== slot && !await runTurn('select', { slot: target }, { speakReply: false })) return;
+      if (target !== slot && !await selectPlot(target)) return;
       setNotice('');
       map.current?.closePopup();
       const boundary = geo?.[target];
@@ -199,6 +200,7 @@ export default function MapPage() {
     }
     setBusy(true);
     try {
+      if (slot !== state.active && !await selectPlot(slot)) return;
       const saved = await api(`/api/geo/${slot}`, { method: 'PUT', body: JSON.stringify({ geometry: draft }) });
       commitBoundary(slot, saved);
       afterSave.current = true;
@@ -292,7 +294,7 @@ export default function MapPage() {
           <button type="button" className="map-tool primary" disabled={busy} onClick={() => {
             setNotice(''); map.current?.closePopup(); setEditingSlot(slot); setDraft([]);
           }}><Pencil size={16} />{t(locale, 'startDraw')}</button>
-          {current && <button type="button" className="map-tool" onClick={()=>planNode.current?.scrollIntoView({block:'start'})}>{t(locale,'plan')} ↓</button>}
+          {current && <button type="button" className="map-tool" onClick={()=>setPage('plan')}>{t(locale,'plan')} ↗</button>}
           {current && <button type="button" className="map-tool" disabled={busy} onClick={() => choosePlot(slot, true)}>
             <Pencil size={16} />{t(locale, 'editBoundary')}</button>}
           <span className="map-tool-hint">{current ? `${current.areaHa} ha` : t(locale, 'noBoundary')}</span>
@@ -327,10 +329,10 @@ export default function MapPage() {
       <div className="map-coords" ref={coords} />
     </div>
     {field && current && !isDrawing && <div ref={planNode} className="plan-target">
-      <LivePlan key={slot} field={field} boundary={current}/>
+      <LivePlan compact key={slot} field={field} boundary={current}/>
     </div>}
     {current && !isDrawing && <div className="map-links">
-      {['weather','growing','fuel','markets'].map(page => <button className="secondary-button" key={page}
+      {['weather','soil','growing','fuel','markets'].map(page => <button className="secondary-button" key={page}
         type="button" onClick={() => setPage(page)}>{t(locale,page)}</button>)}
     </div>}
     {!!Object.keys(geo || {}).length && <div className="boundary-list">
@@ -338,7 +340,11 @@ export default function MapPage() {
         const field = (state.fields || []).find((entry) => entry.slot === item.slot);
         return <article className="boundary-row" key={item.slot}>
           <span className="boundary-dot" style={{ background: COLORS[item.slot % COLORS.length] }} />
-          <div><strong>{field?.name || `Plot ${item.slot + 1}`}</strong><small>{item.areaHa} ha</small></div>
+          <button className="boundary-pick" type="button" aria-pressed={slot===item.slot}
+            disabled={!field || busy || isDrawing} onClick={() => choosePlot(item.slot)}>
+            <strong>{field?.name || `Plot ${item.slot + 1}`}</strong>
+            <small>{item.areaHa} ha · {field?.crop}</small>
+          </button>
           <button className="icon-button tiny" type="button" disabled={!field || busy || isDrawing} aria-label={t(locale, 'editBoundary')}
             onClick={() => choosePlot(item.slot, true)}>
             <Pencil size={15} /></button>

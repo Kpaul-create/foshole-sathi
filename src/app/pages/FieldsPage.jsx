@@ -146,14 +146,14 @@ export function ProfileForm({ field, isNew = false, onSave, onClose, speak, loca
 }
 
 export default function FieldsPage({ onAdd }) {
-  const { state, locale, geo, soilCards, speak, sendAction, setPage, chatBusy, voice } = useFarm();
+  const { state, locale, geo, soilCards, speak, sendAction, selectPlot: activate, setPage, chatBusy, voice } = useFarm();
   const [editing, setEditing] = useState(null);
   const fields = state.fields || [];
   const busy = chatBusy || voice.busy || voice.recording;
   const pending = ['due', 'hit', 'warning'].includes(state.step);
   async function selectPlot(slot, openMap = false) {
     if (busy || pending) return;
-    if (slot !== state.active && !await sendAction('select', { slot })) return;
+    if (slot !== state.active && !await activate(slot)) return;
     if (openMap) setPage('map');
   }
 
@@ -175,11 +175,11 @@ export default function FieldsPage({ onAdd }) {
           <p className="field-card-stage">{field.stage}</p>
           <div className="field-card-meta">
             <span><Map size={15} />{boundary ? `${boundary.areaHa} ha` : (locale === 'bn' ? 'সীমানা নেই' : 'No boundary')}</span>
-            <span><Waves size={15} />{card ? (card.ph ? `pH ${card.ph}` : (locale === 'bn' ? 'মাটির কার্ড আছে' : 'Soil card')) : (locale === 'bn' ? 'মাটির কার্ড নেই' : 'No soil card')}</span>
+            <span><Waves size={15} />{card ? (card.ph ? `pH ${card.ph}` : (locale === 'bn' ? 'মাটির কার্ড আছে' : 'Soil card')) : (locale === 'bn' ? 'মাটির পরীক্ষা যোগ করুন' : 'No soil test recorded')}</span>
           </div>
           <div className="field-card-actions">
             <button className="secondary-button" type="button" disabled={busy}
-              onClick={() => speak([field.name, field.crop, field.season, field.soil, field.sown, field.stage].join('. '), locale)}>
+              onClick={() => speak([field.name, field.crop, field.season, boundary && boundary.areaHa + (locale === 'bn' ? ' হেক্টর' : ' hectares'), field.soil, field.sown, field.stage].join('. '), locale)}>
               <Volume2 size={16} />{t(locale, 'hear')}</button>
             {!pending && <>
               {state.active !== field.slot && <button className="primary-button compact" type="button"

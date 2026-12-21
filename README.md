@@ -6,6 +6,14 @@ Studio1 Buildathon 2026 · PS-04 · Team Android (solo) · [@kpaul-create](https
 
 ![Foshole Sathi dashboard](docs/dashboard.png)
 
+## Working with more than one plot
+
+Choose a plot in Fields, select a saved polygon on Map, or use a tool’s plot picker. The server remembers the selection across pages and reloads. Draw and save the boundary to see its approximate area. Settings shows the sum of mapped areas separately from the farmer’s own measurement. Overlapping plots count towards both areas.
+
+Map shows boundaries and a short next step. Plot plan summarizes conditions and links to the detailed tools. Soil keeps the SoilGrids estimate separate from personal readings. Tasks and Reports follow the selected plot. Stores holds shared farm supplies. The adviser uses the selected plot by default. Asking about another named plot leaves the current selection unchanged.
+
+Set `CHECK_SYNC=1` for the two-plot browser test and `CHECK_LEAF=1` to load the on-device model. Run `npm run test:browser` with Chromium installed. These checks use disposable records and real services.
+
 ## Shared phones and recovery
 
 In Settings choose **Create recovery code**. Keep the code privately before signing out. Anyone holding it can access this farm. A replacement invalidates the previous code. To return, choose **Use a recovery code** on the welcome screen. Successful recovery signs out other sessions. Forgetting a farm removes its code too. There is no SMS provider or staff recovery.
