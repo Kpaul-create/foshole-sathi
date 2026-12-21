@@ -83,7 +83,7 @@ export default function FarmPage() {
       <div className="chat-main">
         <header className="chat-head">
           <div className="chat-head-main">
-            <span className="chat-avatar"><Sprout size={22} /></span>
+            <span className="chat-avatar"><AudioLines size={23} /></span>
             <h1>{t('agentName')}</h1>
           </div>
           <button className={`chip toggle ${autoSpeak ? 'on' : ''}`} type="button"

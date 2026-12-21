@@ -1,5 +1,5 @@
 :root {
-  --type: "Times New Roman", Times, "Noto Sans Bengali Variable", serif;
+  --type: "DM Sans Variable","Noto Sans Bengali Variable",system-ui,sans-serif;
   --forest:#235b44; --forest-dark:#103d30;
   font-family:var(--type);
 }

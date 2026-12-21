@@ -1,5 +1,5 @@
 :root {
-  font-family: "Noto Sans Bengali Variable", "Noto Sans Bengali", "DM Sans", sans-serif;
+  font-family:var(--type);
   color: #173a30;
   background: #eaf1ea;
   font-synthesis: none;
@@ -92,7 +92,7 @@ a { color: var(--forest); }
 
 /* Dashboard */
 .dashboard-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin: 2px 0 16px; }
-.dashboard-title h2 { margin: 0; color: #123e31; font-family: Georgia, "Noto Sans Bengali Variable", serif; font-size: clamp(26px, 3.2vw, 38px); font-weight: 500; letter-spacing: -.035em; }
+.dashboard-title h2 { margin: 0; color: #123e31; font-family:var(--type); font-size: clamp(26px, 3.2vw, 38px); font-weight: 500; letter-spacing: -.035em; }
 .dashboard-title p { max-width: 280px; margin: 0 0 4px; color: var(--muted); font-size: 12px; line-height: 1.6; text-align: right; }
 .field-banner { position: relative; min-height: 180px; overflow: hidden; display: flex; align-items: center; border-radius: 22px; background: #e3efd7; isolation: isolate; }
 .banner-art { position: absolute; z-index: -1; inset: 0 0 0 28%; background-image: linear-gradient(90deg, #e3efd7 0%, rgb(227 239 215 / 85%) 18%, rgb(227 239 215 / 0%) 58%), url("/panorama.webp"); background-size: cover; background-position: center 62%; }
@@ -327,7 +327,7 @@ a { color: var(--forest); }
 .onboard-content > * { position: relative; z-index: 1; }
 .onboard-top { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: clamp(18px, 4vh, 40px); }
 .onboard-top .brand { color: var(--forest-dark); }
-.onboard-content h1 { margin: 12px 0; color: #123e31; font-family: Georgia, "Noto Sans Bengali Variable", serif; font-size: clamp(40px, 6vw, 70px); font-weight: 500; line-height: 1.12; letter-spacing: -.045em; }
+.onboard-content h1 { margin: 12px 0; color: #123e31; font-family:var(--type); font-size: clamp(40px, 6vw, 70px); font-weight: 500; line-height: 1.12; letter-spacing: -.045em; }
 .onboard-copy { max-width: 510px; margin: 8px 0 16px; color: #4e6755; font-size: 14px; line-height: 1.8; }
 .onboard-preview { width: min(850px, 100%); margin: 0 0 14px; border: 1px solid #e7eee9; border-radius: 20px; background: rgb(255 255 255 / 92%); padding: 13px; box-shadow: 0 8px 26px rgb(26 63 48 / 7%); text-align: left; }
 .preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 3px 10px; color: #244837; font-size: 12px; }

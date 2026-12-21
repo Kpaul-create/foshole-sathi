@@ -1,0 +1,154 @@
+/* Field palette and typography shared by the farm tools */
+:root {
+  --forest:#11654f;
+  --forest-dark:#073f35;
+  --paper:#fff;
+  --line:#dce6df;
+  --muted:#587269;
+  --surface:#fff;
+  --ground:#f2f6f3;
+  --ink:#122f27;
+  --accent:#10634c;
+  --tint:#dff3e6;
+  --soft:#edf6ef;
+  --selected:#d9efb6;
+  --on-selected:#143b2b;
+  --focus:#cc7712;
+  --head:#073f35;
+  font-optical-sizing:auto;
+}
+:root[data-theme=dark] {
+  --ground:#0b1717;
+  --surface:#122522;
+  --night:var(--ground);
+  --panel:var(--surface);
+  --raised:#1c3430;
+  --line:#2a433d;
+  --ink:#f0f7f4;
+  --sub:#bbcec7;
+  --accent:#afe9c7;
+  --tint:#214839;
+  --soft:#19362e;
+  --selected:#285745;
+  --on-selected:#d8f6ba;
+  --head:#0c2e29;
+  --focus:#ffc36e;
+}
+body,button,input,textarea,select {font-optical-sizing:auto}
+body {background:var(--ground);color:var(--ink)}
+button,select {font-weight:600}
+button {transition:background-color .15s,color .15s,border-color .15s}
+button:disabled {cursor:not-allowed}
+:lang(bn) :is(h1,h2,h3,.nav-label,.brand,.chat-avatar,.nav-group button) {letter-spacing:normal}
+:lang(bn) :is(.msg-body p,.workspace-heading-copy p,.sheet-help,.welcome-center p,.action-chip,.form-error) {line-height:1.65}
+.app-shell, .body-layout, .content-area {background:var(--ground)}
+.app-shell .topbar {
+  background:var(--head);
+  box-shadow:none;
+  border-bottom:1px solid #ffffff10;
+  padding-inline:clamp(16px,2vw,32px);
+}
+.app-shell .topbar .brand,.welcome .brand {
+  font-size:clamp(20px,1.7vw,25px);
+  font-weight:760;
+  gap:10px;
+}
+:lang(en) .brand {letter-spacing:-.033em}
+.app-shell .topbar .brand {color:#f5fff7}
+.app-shell .topbar .brand-mark img {border:none}
+.topbar .top-actions {gap:8px}
+.topbar .top-actions .icon-button {background:transparent;border-color:transparent}
+.topbar .language-switch {margin-right:8px;background:#ffffff0d;border-color:#ffffff35}
+.topbar .language-switch button {font-size:14px;font-weight:600}
+.app-shell .topbar .language-switch button.active {background:#dcf2c1;color:#103e30}
+.app-shell .sidebar {background:var(--surface);border-right-color:var(--line);padding-block:21px}
+.app-shell .sidebar .nav-label {
+  text-transform:none;
+  letter-spacing:0;
+  font-size:13px;
+  font-weight:650;
+  margin:0 0 7px 13px;
+  color:var(--muted);
+}
+.sidebar .nav-group button {
+  font-size:15px;
+  font-weight:540;
+  gap:12px;
+  color:#39564e;
+  border-radius:12px;
+}
+.sidebar .nav-group svg {stroke-width:1.8;flex-shrink:0}
+.app-shell .sidebar .nav-group button.active {
+  background:var(--selected);
+  color:var(--on-selected);
+  box-shadow:none;
+  font-weight:730;
+}
+.sidebar .nav-group button.active svg {stroke-width:2.25}
+.nav-group + .nav-group {border-top:1px solid var(--line);padding-top:16px;margin-top:14px}
+@media (max-height:850px) {
+  .app-shell .sidebar {padding-block:12px}
+  .app-shell .nav-group + .nav-group {margin-top:8px;padding-top:9px}
+}
+.app-shell .workspace-heading {margin-bottom:25px;gap:15px}
+.app-shell .workspace-heading h1,.sheet-head h2,.plan-identity h2 {
+  font-weight:740;
+  line-height:1.22;
+  color:var(--ink);
+}
+.app-shell .workspace-heading-copy p {font-size:15px;line-height:1.55;color:var(--muted);max-width:64ch}
+.app-shell .workspace-icon,.app-shell .field-card-icon {background:var(--tint);color:var(--accent);border-radius:16px}
+.workspace-page :is(.workspace-form,.weather-day,.plan-box,.grow-card:not(.grow-focus),.field-card,.report-row,.task-row,.market-details,.market-list),
+.chat-home .side-card {border-color:var(--line);background-color:var(--surface);box-shadow:none}
+.app-shell .field-card.active {border-color:var(--accent);box-shadow:inset 0 3px var(--accent)}
+.app-shell .field-card h2 {font-size:21px;font-weight:700}
+.app-shell .field-card :is(.field-card-crop,.field-card-stage,.field-card-meta) {font-size:14px}
+.app-shell .field-card .field-card-status {font-size:13px}
+.app-shell :is(.primary-button,.secondary-button,.header-select,.map-tool,.listen-button) {
+  font-size:14px;
+  font-weight:650;
+  min-height:42px;
+  border-radius:12px;
+}
+.app-shell :is(.workspace-form label,.workspace-form input,.workspace-form select,.workspace-form textarea,.sheet-help,.field-label) {font-size:15px}
+.app-shell :is(.workspace-form input,.workspace-form textarea,.header-select,.workspace-form select) {font-weight:500}
+.app-shell :is(.workspace-empty p,.info-panel p,.form-error) {font-size:15px;line-height:1.6}
+.app-shell :is(.plan-box h2,.workspace-form h2,.card-title,.grow-card h2) {font-weight:690}
+.app-shell :is(.quote-list strong,.weather-temp,.job-line,.budget-total,.field-card-meta) {font-variant-numeric:tabular-nums}
+.app-shell :focus-visible,.sheet :focus-visible,.welcome :focus-visible {outline-color:var(--focus)}
+/* Voice onboarding */
+.welcome .welcome-center {width:min(790px,100%);margin-top:clamp(22px,6vh,76px)}
+.welcome-center h1 {font-weight:730;line-height:1.12}
+:lang(en) .welcome-center h1 {font-size:clamp(34px,4vw,64px);letter-spacing:-.032em;word-spacing:.04em}
+.welcome-center p {font-weight:520}
+.welcome .mic-caption {font-size:clamp(16px,1.4vw,20px);font-weight:680}
+.welcome .welcome-tools button {font-size:15px;font-weight:650;min-height:46px;padding-inline:19px}
+.welcome .access-panel {margin:14px 0 0}
+.welcome .access-panel .text-link {
+  display:inline-flex;
+  padding:10px 18px;
+  margin:0;
+  min-height:42px;
+  background:#ffffffdf;
+  color:#143c31;
+  border:none;
+  border-radius:24px;
+  font-size:14px;
+  font-weight:650;
+}
+.welcome .access-panel form {background:#f7fffaef;color:#163d30;border-radius:16px;padding:16px}
+.welcome .welcome-center>small {font-size:13px;line-height:1.5;max-width:57ch;border-radius:15px;padding:8px 15px;background:#f9fffaed;color:#214039}
+@media(max-width:680px) {
+  .app-shell .topbar {padding-inline:10px}
+  .app-shell .topbar .brand,.welcome .brand {font-size:clamp(17px,5vw,21px);gap:6px}
+  .app-shell .topbar .top-actions,.topbar-left {gap:1px}
+  .welcome .language-switch button {padding-inline:9px}
+  .app-shell :is(input:not([type=checkbox]),select,textarea) {font-size:16px}
+  .app-shell .workspace-heading {gap:10px;margin-bottom:17px}
+  .app-shell .workspace-heading h1 {font-size:26px}
+}
+@media(max-width:360px) {
+  .welcome {padding-inline:10px}
+  .welcome .language-switch button {font-size:13px;padding-inline:7px}
+}
+@media(prefers-reduced-motion:reduce) {button {transition:none}}

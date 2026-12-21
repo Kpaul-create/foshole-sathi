@@ -3,13 +3,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Check, Keyboard, Pause, AudioLines, BookOpen, Boxes, Camera, ChevronRight, ClipboardList, CloudLightning,
-  Layers, Map, Menu, MessageSquareText, Send, Settings, Sprout, Trash2, Volume2, X, Store, Tractor, Leaf,
+  LayoutDashboard, Layers, Map, Menu, MessageSquareText, Send, Settings, Sprout, Trash2, Volume2, X, Store, Tractor, Leaf,
 } from 'lucide-react';
 const PlotPage = React.lazy(() => import('./pages/PlotPage.jsx'));
+import '@fontsource-variable/dm-sans/standard.css';
 import '@fontsource-variable/noto-sans-bengali';
 import './style.css';
 import './polish.css';
 import './appearance.css';
+import './design.css';
 
 import { FarmContext, useFarm } from './context.js';
 import { t as translate } from './i18n.js';
@@ -28,7 +30,7 @@ const AdvisorPage = React.lazy(() => import('./pages/AdvisorPage.jsx'));
 import { InfoPage, InventoryPage, ReportsPage, TasksPage } from './pages/WorkspacePages.jsx';
 
 const NAV = [
-  { label: 'Main', items: [['farm', Sprout], ['fields', Layers], ['map', Map], ['plan', Leaf], ['stores', Boxes]] },
+  { label: 'Main', items: [['farm', LayoutDashboard], ['fields', Layers], ['map', Map], ['plan', Leaf], ['stores', Boxes]] },
   { label: 'Agronomy', items: [['weather', CloudLightning], ['soil', Layers], ['growing', Leaf], ['scans', Camera], ['advisory', MessageSquareText]] },
   { label: 'Management', items: [['fuel', Tractor], ['markets', Store], ['tasks', ClipboardList], ['reports', BookOpen]] },
 ];
@@ -737,7 +739,7 @@ function App() {
           <LanguageSwitch locale={locale} onChange={changeLocale} />
           {NAV.map((group) => <div className="nav-group" key={group.label}>
             <p className="nav-label">{locale === 'bn' ? ({ Main: 'প্রধান', Agronomy: 'কৃষি', Management: 'ব্যবস্থাপনা' }[group.label]) : group.label}</p>
-            {group.items.map(([key, Icon]) => <button type="button" key={key} className={page === key ? 'active' : ''}
+            {group.items.map(([key, Icon]) => <button type="button" key={key} aria-current={page === key ? 'page' : undefined} className={page === key ? 'active' : ''}
               onClick={() => { setPage(key); setSidebar(false); }}>
               <Icon size={18} aria-hidden="true" /><span>{t(key)}</span>
             </button>)}
