@@ -12,6 +12,15 @@ The Python build requires the project venv and the pinned plant model configurat
 4. Set STAGING to 0, remove DEPLOY_TOKEN, verify the health response and deploy the Vite assets and pages.js with the API and health routes. Pages uses the cloud service by default. Only use SATHI_ORIGIN=desktop for a coordinated rollback. Confirm X-Sathi-Origin is cloud on /health. Run the site and browser tests against Pages. Never activate an empty database over an existing farmer account.
 5. Keep the former connector as a fallback until verification. Roll back to the previous Pages deployment if no cloud writes occurred. If cloud writes have occurred, freeze both origins and reconcile the changes first. Do not run both backends as active writers.
 
+### Routine updates to the cloud deployment
+
+Keep the existing Farm namespace, bindings, secrets and compatibility flags. Record the current Worker version and Pages deployment IDs. Test the new build against isolated accounts before switching traffic. Routine releases do not need the import route or a migration token.
+
+1. Run `npm test`, `npm run test:live` and `npm run build`. Package the Python modules with the project virtual environment and `cloudflare/build.py`.
+2. Release the backwards-compatible Worker first. Check `/health`, an anonymous session, and the disposable-account tests. Keep the migration endpoint closed.
+3. Upload the built assets with [the Pages proxy](../cloudflare/pages.js) and routes for `/api/*` and `/health`. Test a preview before switching the production branch. The proxy must preserve `X-Sathi-Session` and `X-Sathi-Boundary` as well as the session cookie. Older clients can omit the markers.
+4. Run `npm run test:site` through Pages and use `CHECK_SYNC=1` for the browser check. The edit-conflict test expects HTTP 409 on the stale write. Confirm the release hash, hosted assets, account cleanup and cloud health. A code rollback must retain the active farm database.
+
 ### Cloud runtime differences
 
 The cloud build uses Workers AI Whisper for transcription, the existing Edge speech protocol for playback and the browser voice as fallback. Speech recordings go to Workers AI. Scans run the pinned PlantVillage model in the browser, with a first-use download of about 21 MB. Only the thumbnail and result are submitted to the farm service. Screening results are advisory. The cloud classifier uses local aliases and conservative rules, and the cloud reference set contains a limited subset of the desktop agronomy library. The desktop build retains its native models and optional Telegram integration.
@@ -36,7 +45,7 @@ Invoke-RestMethod https://fsathi.pages.dev/health
 
 To start an already registered, stopped task, use `Start-ScheduledTask -TaskName 'Foshole Sathi demo connector'`. To disable sign-in startup, stop the task and use `Disable-ScheduledTask -TaskName 'Foshole Sathi demo connector'`. Run `npm run demo:origin` only if the task is stopped. Never run two connectors for the same Worker.
 
-## Updating the deployment
+## Updating the legacy desktop connector
 
 1. Install the dependencies and verified models from the README. The server reads keys from its environment. The private connector token lives at `.data/bridge.token`. Keep it out of source control, logs and browser assets.
 2. Deploy `cloudflare/worker.js` as an ES module with the `DEMO` Durable Object binding to class `Demo` and a new SQLite class migration on first install. Use a `LIMIT` rate-limit binding with 40 writes per 60 seconds, namespace ID 2004. Bind `ORIGIN_HASH` to the lowercase SHA-256 digest of the private token, excluding whitespace. The Worker never needs a Geniffy key.

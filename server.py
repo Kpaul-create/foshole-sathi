@@ -29,11 +29,11 @@ from src.server.accounts import ConsentTickets, Login, Problem
 from src.server.adviser import suggest
 from src.server.agent import answer as agent_answer, retrieve as retrieve_knowledge
 from src.server.disease import advice as scan_advice, prepare as prepare_scan, screen as screen_leaf
-from src.server.diary import recover_pending, inspect, report_stage, sentence, turn
+from src.server.diary import focused_slot, recover_pending, inspect, report_stage, sentence, turn
 from src.server.farm_store import FarmStore
 from src.server.fuel import plan
 from src.server.mandi import CROPS, trade
-from src.server.plot_tools import (save_preview, clear_previews, conditions, enriched_context, growing_info, local_answer,
+from src.server.plot_tools import (save_preview, clear_previews, conditions, enriched_context, growing_info, local_answer, named_plot,
                                    owned_slot, saved_plan, summary)
 from src.server.language import done
 from src.server.language import issue_text_consent, small_talk, speech_voice, transcribe, yes
@@ -283,7 +283,9 @@ def handle_problem(_: Request, exc: Problem):
 
 
 def account_from(request: Request):
-    uid = accounts.authenticate(request.cookies.get("sathi_session"))
+    token = request.cookies.get("sathi_session")
+    accounts.check_tab(token, request.headers.get("X-Sathi-Session"))
+    uid = accounts.authenticate(token)
     if not uid:
         raise Problem("signed_out", 401)
     return accounts.get(uid)
@@ -419,7 +421,8 @@ def session(request: Request):
         state = state_for(account, calls.for_user(account.uid), language=language)
         bootstrap = {"farm": _public_profile(farms.profile(account.uid)),
                      "geometry": farms.geometry(account.uid), "tasks": farms.tasks(account.uid)}
-    return {"signedIn": True, "language": language, "bootstrap": bootstrap, **state}
+    return {"signedIn": True, "sessionTag": accounts.tab_tag(request.cookies["sathi_session"]),
+            "language": language, "bootstrap": bootstrap, **state}
 
 
 @app.get("/api/changes")
@@ -432,6 +435,8 @@ def changes(request: Request):
 
 @app.post("/api/onboard")
 async def onboard(request: Request, response: Response):
+    if accounts.authenticate(request.cookies.get("sathi_session")):
+        raise Problem("signed_in", 409)
     payload = await request.json()
     ticket = payload.get("consentToken") if isinstance(payload, dict) else None
     if not consent_tickets.consume(ticket):
@@ -441,7 +446,7 @@ async def onboard(request: Request, response: Response):
     response.set_cookie("sathi_session", token, httponly=True, samesite="lax",
                         secure=request.url.scheme == "https", max_age=90 * 86400, path="/")
     log.info("Test farmer account created after explicit consent")
-    return {"signedIn": True, "consent": True}
+    return {"signedIn": True, "consent": True, "sessionTag": accounts.tab_tag(token)}
 
 
 @app.post("/api/consent")
@@ -675,10 +680,9 @@ def memory_log(request: Request, after: int = 0):
 
 @app.post("/api/turn")
 def act(request: Request, payload: dict):
-    account = account_from(request)
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or payload.get("language", "bn") not in ("bn", "en"):
         raise Problem("invalid")
-    with accounts.lock(account.uid):
+    with _farm_account(request) as account:
         recover_pending(accounts, account.uid, calls.for_user(account.uid))
         current = accounts.get(account.uid)
         updated = turn(current, payload, calls.for_user(account.uid), stage=accounts.stage)
@@ -694,8 +698,7 @@ def act(request: Request, payload: dict):
 
 @app.post("/api/forget")
 def forget_me(request: Request, response: Response):
-    account = account_from(request)
-    with accounts.lock(account.uid):
+    with _farm_account(request) as account:
         forget(account.uid, publish=calls.for_user(account.uid))
         farms.forget(account.uid)
         accounts.delete(account.uid)
@@ -718,12 +721,13 @@ def recover_session(request: Request, response: Response, payload: dict):
     token = accounts.recover_session(payload.get("code"))
     response.set_cookie("sathi_session", token, httponly=True, samesite="lax",
                         secure=request.url.scheme == "https", max_age=90 * 86400, path="/")
-    return {"signedIn": True}
+    return {"signedIn": True, "sessionTag": accounts.tab_tag(token)}
 
 
 @app.post("/api/logout")
 def logout(request: Request, response: Response):
     token = request.cookies.get("sathi_session")
+    accounts.check_tab(token, request.headers.get("X-Sathi-Session"))
     if token:
         accounts.logout(token)
     response.delete_cookie("sathi_session", path="/", httponly=True, samesite="lax")
@@ -994,17 +998,15 @@ async def run_agent(uid, question, language, *, plan_slot=None, revision=None, s
     def prepare_context():
         with accounts.lock(uid):
             current = accounts.get(uid)
+            focus = focused_slot(current)
             if selection is not None:
-                point = farms.geometry(uid).get(current.active)
-                if (type(selection.get("slot")) is not int or selection["slot"] != current.active
-                        or selection.get("version") != current.version
+                point = farms.geometry(uid).get(focus)
+                if (type(selection.get("slot")) is not int or selection["slot"] != focus
+                        or type(selection.get("version")) is not int or selection["version"] != current.version
                         or selection.get("revision") != (point and point["updatedAt"])):
                     raise Problem("stale", 409)
             state = inspect(current, publish, cue=question, include_briefing=True)
-            active = next((f for f in state["fields"] if f["slot"] == current.active), None)
-            import re
-            named = [f for f in state["fields"]
-                     if re.search(r"(?<!\w)" + re.escape(f["name"].casefold()) + r"(?!\w)", question.casefold())]
+            active = state["field"]
             if plan_slot is not None:
                 owned_slot(current, plan_slot)
                 point = farms.geometry(uid).get(plan_slot)
@@ -1012,8 +1014,7 @@ async def run_agent(uid, question, language, *, plan_slot=None, revision=None, s
                     raise Problem("map_changed", 409)
                 active = next(f for f in state["fields"] if f["slot"] == plan_slot)
             else:
-                if len(named) == 1:
-                    active = named[0]
+                active = named_plot(question, state["fields"], active)
                 plot = active["name"] if active else "the farmer's farm"
                 note = sentence(current.day.isoformat(), question, plot)
                 remember(uid, note, record="question-" + uuid.uuid5(uuid.NAMESPACE_URL, note).hex, publish=publish)
@@ -1377,6 +1378,7 @@ def put_geometry(slot: int, request: Request, payload: dict):
         raise Problem("geometry")
     geometry = payload["geometry"]
     with _farm_account(request) as account:
+        farms.check_boundary(account.uid, slot, request.headers.get("X-Sathi-Boundary"))
         points = farms._geometry(geometry)
         _plot_note(account, slot, "map", "My plot boundary (latitude, longitude) is " +
                    json.dumps(points, separators=(",", ":")))
@@ -1386,6 +1388,7 @@ def put_geometry(slot: int, request: Request, payload: dict):
 @app.delete("/api/geo/{slot}")
 def delete_geometry(slot: int, request: Request):
     with _farm_account(request) as account:
+        farms.check_boundary(account.uid, slot, request.headers.get("X-Sathi-Boundary"))
         if slot in farms.geometry(account.uid):
             _plot_note(account, slot, "map", "I removed this plot boundary.")
         farms.delete_geometry(account.uid, slot)
@@ -1614,7 +1617,7 @@ async def get_growing(request: Request, slot: int, overview: bool = False):
 @app.get("/api/weather")
 async def weather(request: Request, slot: int | None = None):
     account = account_from(request)
-    point = farms.geometry(account.uid).get(account.active if slot is None else slot)
+    point = farms.geometry(account.uid).get(focused_slot(account) if slot is None else slot)
     if not point:
         raise Problem("map_required", 409)
     return await weather_forecast(point["centerLat"], point["centerLon"])

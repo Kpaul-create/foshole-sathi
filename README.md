@@ -10,17 +10,21 @@ Studio1 Buildathon 2026 · PS-04 · Team Android (solo) · [@kpaul-create](https
 
 Choose a plot in Fields, select a saved polygon on Map, or use a tool’s plot picker. The server remembers the selection across pages and reloads. Draw and save the boundary to see its approximate area. Settings shows the sum of mapped areas separately from the farmer’s own measurement. Overlapping plots count towards both areas.
 
+While drawing, Map previews the approximate area in hectares, square metres and acres. Drag a corner or use Undo to adjust it. Save checks the outline again. If another tab has saved a newer boundary, the editor leaves your draft visible and blocks the overwrite. Cancel to see the saved version.
+
+A due check-in temporarily focuses the dashboard, adviser and tools on the plot where the action was recorded. Ask about a different plot by name for a one-off lookup. For example, “North Pond” still works if there is another plot called “Pond”. Ask about one plot at a time.
+
 Map shows boundaries and a short next step. Plot plan summarizes conditions and links to the detailed tools. Soil keeps the SoilGrids estimate separate from personal readings. Tasks and Reports follow the selected plot. Stores holds shared farm supplies. The adviser uses the selected plot by default. Asking about another named plot leaves the current selection unchanged.
 
 Set `CHECK_SYNC=1` for the two-plot browser test and `CHECK_LEAF=1` to load the on-device model. Run `npm run test:browser` with Chromium installed. These checks use disposable records and real services.
 
 ## Shared phones and recovery
 
-In Settings choose **Create recovery code**. Keep the code privately before signing out. Anyone holding it can access this farm. A replacement invalidates the previous code. To return, choose **Use a recovery code** on the welcome screen. Successful recovery signs out other sessions. Forgetting a farm removes its code too. There is no SMS provider or staff recovery.
+In Settings choose **Create recovery code**. Keep the code privately before signing out. Anyone holding it can access this farm. A replacement invalidates the previous code. To return, choose **Use a recovery code** on the welcome screen. Successful recovery signs out other sessions. Forgetting a farm removes its code too. There is no SMS provider or staff recovery. The browser refreshes other open tabs when sign-in changes. Each tab also sends a session marker so an old form cannot silently write into another farm. The server still authenticates every private request with the session cookie.
 
 ## Checks
 
-Run `npm test` for offline tests, `npm run test:live` for real Geniffy diary and recovery checks, and `npm run test:site` for the deployed API. Run `npm run test:browser` with Chromium installed and CHROMIUM_PATH set if needed. The live tests create and erase temporary farms. See [Cloudflare deployment and migration](docs/DEPLOY.md) for rollout constraints and the cloud speech and image-processing differences.
+Run `npm test` for the drawing and Python tests, `npm run test:live` for real Geniffy diary and recovery checks, and `npm run test:site` for the deployed API. Run `npm run test:browser` with Chromium installed and CHROMIUM_PATH set if needed. Set `LIVE_SOIL=1` to include an external SoilGrids check. The live tests create and erase temporary farms. [The consistency test](tests/live_consistency.py) checks stale edits, shared phones, named questions and a Day 10 reminder after switching plots. See [Cloudflare deployment and migration](docs/DEPLOY.md) for rollout constraints and the cloud speech and image-processing differences.
 
 ## Automatic plot plans
 

@@ -118,6 +118,12 @@ def current_history(events, slot):
     return history
 
 
+def focused_slot(account):
+    """Use the diary's focus for record lookups without fetching the transcript again."""
+    _, _, slot = report_stage(account, account.index, account.index)
+    return account.active if slot is None else slot
+
+
 def report_stage(account, fields, events):
     day = account.day.isoformat()
     if not fields:
@@ -157,7 +163,7 @@ def snapshot(account, fields, events, *, override=None):
     inventory = next((e for e in history if e["kind"] == "inventory"), None)
     remaining = remaining_damage_slots(fields, events) if account.storm == "hit" else []
     return {"joined": True, "day": day, "age": account.age, "version": account.version,
-            "fields": fields, "active": account.active, "field": selected, "step": key,
+            "fields": fields, "active": slot if selected else account.active, "field": selected, "step": key,
             "when": when, "visits": scheduled(events, day), "storm": account.storm,
             "remainingDamageSlots": remaining, "warningSteps": [],
             "problem": problem, "applied": applied, "inventory": inventory, "events": events[-60:]}

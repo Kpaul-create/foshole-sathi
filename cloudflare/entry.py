@@ -28,6 +28,15 @@ def response(data, status=200, headers=None):
                     headers={"Content-Type":"application/json","Cache-Control":"private, no-store",
                              "X-Content-Type-Options":"nosniff","X-Sathi-Origin":"cloud",**(headers or {})})
 
+def bodyless(method, path):
+    # Workers can expose an empty stream even when the browser sends no
+    # Content-Length. These handlers never need to consume the body.
+    return method == "DELETE" or (method == "POST" and (
+        path in ("/api/forget", "/api/private-code", "/api/logout", "/internal/probe")
+        or re.fullmatch(r"/api/tasks/[A-Za-z0-9_-]{1,64}/done", path) is not None
+    ))
+
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
         path=urlsplit(request.url).path
@@ -47,7 +56,7 @@ class Default(WorkerEntrypoint):
                 return response({"error":"slow_down"},429)
         size=int(request.headers.get("Content-Length") or "0")
         maximum=670000 if path in ("/api/transcribe","/api/scans","/internal/import") else 24576
-        if size>maximum or (request.body and not size and path not in ('/api/forget','/api/private-code','/api/logout','/internal/probe')):
+        if size>maximum or (request.body and not size and not bodyless(request.method, path)):
             return response({"error":"size"},413)
         return await self.env.DB.get(self.env.DB.idFromName("main")).fetch(request.js_object)
 
@@ -136,7 +145,7 @@ class Farm(DurableObject):
             if url.path=="/api/transcribe" and request.method=="POST":
                 from media import transcribe
                 return await transcribe(self.env,request,Input(request,{}))
-            if url.path in ("/api/forget","/api/private-code","/api/logout") and not request.headers.get("Content-Length"):
+            if bodyless(request.method, url.path):
                 raw=""
             else:
                 raw=await request.text() if request.method in ("POST","PATCH","PUT") else ""

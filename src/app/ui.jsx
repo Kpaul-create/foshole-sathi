@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { X, Mic, AudioLines, Sprout } from 'lucide-react';
 import { t } from './i18n.js';
+import { createPortal } from 'react-dom';
+import { useDialogFocus } from './Access.jsx';
 
 export function IconButton({ icon: Icon, label, onClick, className = '', size = 20 }) {
   return <button className={`icon-button ${className}`} type="button" aria-label={label} title={label} onClick={onClick}>
@@ -79,13 +81,19 @@ export function SpotlightCard({ children, className = '' }) {
 }
 
 export function Sheet({ title, eyebrow, onClose, children, wide = false, labelledBy = 'sheet-title' }) {
-  return <div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  useDialogFocus(true);
+  useEffect(() => {
+    const escape = event => { if (event.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [onClose]);
+  return createPortal(<div className="overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <section className={`sheet ${wide ? 'sheet-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
       <header className="sheet-head"><div><p className="eyebrow">{eyebrow}</p><h2 id={labelledBy}>{title}</h2></div>
         <IconButton icon={X} label={document.documentElement.lang === 'bn' ? 'বন্ধ করুন' : 'Close'} onClick={onClose} /></header>
       {children}
     </section>
-  </div>;
+  </div>, document.body);
 }
 
 export function PageHeader({ icon: Icon, title, subtitle, actions }) {

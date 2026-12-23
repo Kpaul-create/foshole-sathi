@@ -1,18 +1,58 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+// Only the HttpOnly cookie grants access. This tab-local marker prevents an
+// old screen from writing to a different cookie after sign-out or recovery.
+let sessionTag;
+let leaving = false;
+function resetView() {
+  if (leaving) return;
+  leaving = true;
+  document.getElementById('root')?.setAttribute('hidden', '');
+  window.speechSynthesis?.cancel();
+  window.location.reload();
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', event => {
+    if (event.key === 'sathi-access') resetView();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) resetView(); });
+}
+
 export async function api(path, options = {}) {
+  if (leaving) throw Error('session_changed');
+  const startedWith = sessionTag;
   const response = await fetch(path, {
     credentials: 'same-origin',
     ...options,
     headers: {
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...options.headers,
+      ...(startedWith ? { 'X-Sathi-Session': startedWith } : {}),
     },
   });
   const contentType = response.headers.get('content-type') || '';
   const body = contentType.includes('application/json') ? await response.json() : await response.blob();
+  if (leaving || startedWith !== sessionTag) throw Error('session_changed');
+  if (body?.error === 'session_changed' || body?.error === 'signed_in' ||
+      (startedWith && (body?.error === 'signed_out' || body?.signedIn === false))) {
+    resetView();
+    throw Error('session_changed');
+  }
   if (!response.ok) throw new Error(body?.error || `request_${response.status}`);
+  if (body?.sessionTag) sessionTag = body.sessionTag;
+  if (['/api/logout', '/api/forget', '/api/onboard', '/api/recover'].includes(path)) {
+    // No private data, cookies or recovery codes are put in local storage.
+    try { localStorage.setItem('sathi-access', crypto.randomUUID()); } catch { /* storage may be disabled */ }
+  }
   return body;
+}
+
+export function advisoryError(code, locale, fallback) {
+  const bn = locale === 'bn';
+  if (code === 'choose_plot') return bn ? 'একবারে একটি জমির নাম বলুন।' : 'Please ask about one plot at a time.';
+  if (code === 'stale') return bn ? 'জমির তথ্য বদলেছে। জমি দেখে আবার বলুন।' : 'The plot changed. Check the selection and try again.';
+  if (code === 'gemini_unavailable') return bn ? 'পরামর্শ এখন পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।' : 'The advisory service is unavailable. Try again.';
+  return fallback;
 }
 
 export function isQuestion(text) {
@@ -44,7 +84,7 @@ export function pcmFromAudioBuffer(buffer) {
   return samples;
 }
 
-export function useVoice(onText, purpose = 'report', language = 'bn') {
+export function useVoice(onText, purpose = 'report', language = 'bn', scope = '') {
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -145,7 +185,7 @@ export function useVoice(onText, purpose = 'report', language = 'bn') {
       if (session.media?.state === 'recording') session.media.stop();
       session.stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [language, purpose]);
+  }, [language, purpose, scope]);
 
   return { recording, busy, error, start, stop };
 }

@@ -152,3 +152,17 @@ button:disabled {cursor:not-allowed}
   .welcome .language-switch button {font-size:13px;padding-inline:7px}
 }
 @media(prefers-reduced-motion:reduce) {button {transition:none}}
+
+.map-toolbar .draft-measure, .map-toolbar .draft-conflict {
+  flex: 1 0 100%;
+  padding: 10px 12px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.draft-measure strong { padding-inline-end: 10px; color: var(--accent); }
+.map-toolbar .draft-conflict { border-inline-start: 4px solid var(--focus); }

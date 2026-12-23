@@ -153,6 +153,14 @@ class Login:
                              (self.digest("cookie", token), int(time.time()))).fetchone()
         return row[0] if row else None
 
+    def tab_tag(self, token):
+        # A non-authenticating marker for detecting cookie replacement in another tab.
+        return self.digest("tab", token)[:32]
+
+    def check_tab(self, token, expected):
+        if expected is not None:
+            require(token and expected == self.tab_tag(token), "session_changed", 409)
+
     def new_private_code(self, uid):
         # Separate from the short-lived Telegram pairing code. 128 bits of entropy.
         code = secrets.token_hex(16)

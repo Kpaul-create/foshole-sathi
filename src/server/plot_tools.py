@@ -21,6 +21,21 @@ def owned_slot(account, slot):
     return slot
 
 
+def named_plot(question, fields, default):
+    """Match complete names. A 'Pond' inside 'North Pond' is not another request."""
+    text = question.casefold()
+    matches = []
+    for field in fields:
+        name = re.escape(field["name"].strip().casefold())
+        for match in re.finditer(r"(?<!\w)" + name + r"(?!\w)", text):
+            matches.append((*match.span(), field))
+    found = {field["slot"]: field for start, end, field in matches
+             if not any(a <= start and end <= b and (a, b) != (start, end)
+                        for a, b, _ in matches)}
+    require(len(found) <= 1, "choose_plot", 409)
+    return next(iter(found.values()), default)
+
+
 def saved_plan(store, uid, slot, point):
     rows = store.plot_records(uid, slot, "fuel")
     if not rows:
@@ -35,7 +50,10 @@ def saved_plan(store, uid, slot, point):
 
 def summary(store, uid, field):
     slot = field["slot"]
-    point = store.geometry(uid).get(slot)
+    return _records(store, uid, slot, store.geometry(uid).get(slot))
+
+
+def _records(store, uid, slot, point):
     return {
         "area_ha": point["areaHa"] if point else None,
         "soil": store.soil(uid, slot),
@@ -104,8 +122,16 @@ async def enriched_context(store, uid, question, context, *, revision=None):
         return
     slot = field["slot"]
     point = store.geometry(uid).get(slot)
-    context.update(summary(store, uid, field))
     context["crop_planning"] = crop_planning(question)
+    # Direct measurements do not need weather, market or soil network lookups.
+    # Resolve them after Geniffy recall, using the same rules as local_answer.
+    if not context["crop_planning"] and _fuel_question(question):
+        context["fuel_estimate"] = saved_plan(store, uid, slot, point)
+        return
+    if not context["crop_planning"] and _area_question(question):
+        context["area_ha"] = point["areaHa"] if point else None
+        return
+    context.update(_records(store, uid, slot, point))
     context["inventory"] = [i["statement"] for i in store.inventory(uid)[:12]]
     context["open_tasks"] = [t["title"] for t in store.tasks(uid) if t["slot"] in (slot, None)][:8]
     preview = None
@@ -153,6 +179,17 @@ async def enriched_context(store, uid, question, context, *, revision=None):
             log.warning("Market lookup unavailable (%s)", type(exc).__name__)
 
 
+def _fuel_question(question):
+    return re.search(r"\b(fuel|diesel|petrol|litres?|liters?)\b|তেল|ডিজেল|জ্বালানি", question, re.I)
+
+
+def _area_question(question):
+    if re.search(r"\b(market\w*|buyers?|demand|weather|humidity|rain\w*|soil|price\w*|nearby|grow|plant)\b|"
+                 r"বাজার|হাট|চাহিদা|দাম|আবহাওয়া|মাটি|চাষ", question, re.I):
+        return False
+    return re.search(r"\b(area|hectares?|acres?|how big)\b|আয়তন|আয়তন|জমির মাপ|হেক্টর|একর", question, re.I)
+
+
 def local_answer(question, language, context):
     """Answer numeric lookups from the selected plot, even with Gemini turned off."""
     field = context.get("active_plot")
@@ -165,7 +202,7 @@ def local_answer(question, language, context):
     def result(reply, action):
         return {"reply": f"{name} · {reply}", "action": action, "when": "আজ" if bn else "Today",
                 "evidence": [], "citations": [], "offline": False, "source": "plot"}
-    if re.search(r"\b(fuel|diesel|petrol|litres?|liters?)\b|তেল|ডিজেল|জ্বালানি", question, re.I):
+    if _fuel_question(question):
         estimate = context.get("fuel_estimate")
         if not estimate:
             return result("জ্বালানির মাপ রাখা নেই।" if bn else "I don't have a fuel measurement yet.",
@@ -180,6 +217,16 @@ def local_answer(question, language, context):
             f"{vehicle} needs an estimated {amount} L for {passes} pass(es) over {area} ha.",
             "জ্বালানি পাতায় একই কাজের আরেকটি মাপ মিলিয়ে দেখুন।" if bn else
             "Compare another measurement for the same job in Fuel.")
+    if _area_question(question):
+        area = context.get("area_ha")
+        if not area:
+            return result("এই জমির সীমানা নেই।" if bn else "This plot has no saved boundary.",
+                          "মানচিত্রে সীমানা আঁকুন।" if bn else "Draw the boundary on the map.")
+        metres = round(area * 10000)
+        acres = round(area * 2.471054, 4)
+        return result(f"প্রায় {area} হেক্টর, {metres} বর্গমিটার বা {acres} একর।" if bn else
+                      f"About {area} ha, {metres:,} m² or {acres} acres.",
+                      "মানচিত্রে সীমানা যাচাই করুন।" if bn else "Verify the corners on the map.")
     if re.search(r"buyer|dealer|whom to call|ক্রেতা|ব্যবসায়ী", question, re.I) and context.get("wb_trade"):
         lead = context["wb_trade"]["contacts"][0]
         label = ("বাজার সমিতি" if bn else "Market referral") if lead["role"] == "referral" else ("যোগাযোগ" if bn else "Trade enquiry")
@@ -223,8 +270,6 @@ def local_answer(question, language, context):
                 f"আনুমানিক তাপমাত্রা {data['temperature']}°C, বাতাসের আর্দ্রতা {data['humidity']}%।" if bn else
                 f"Open-Meteo estimates {data['temperature']}°C and {data['humidity']}% relative humidity.",
                 "বেরোনোর আগে পূর্বাভাস দেখুন।" if bn else "Check the forecast before going out.")
-    if re.search(r"\b(area|hectares?|how big)\b|আয়তন|জমির মাপ", question, re.I) and context.get("area_ha"):
-        return result(f"{context['area_ha']} ha.", "মানচিত্রে সীমানা যাচাই করুন।" if bn else "Verify the corners on the map.")
     check = context.get("soil_check")
     if check and re.search(r"soil|মাটি", question, re.I) and not re.search(
             r"grow|vegetables?|fruit|চাষ|ফল|সবজি", question, re.I):

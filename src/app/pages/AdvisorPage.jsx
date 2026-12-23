@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { BookOpen, CheckCircle2, Mic, Plus, Send, ShieldCheck, Volume2 } from 'lucide-react';
 import { useFarm } from '../context.js';
-import { api, useVoice } from '../lib.js';
+import { advisoryError, api, useVoice } from '../lib.js';
 import { t } from '../i18n.js';
 import { MicControl, PageHeader } from '../ui.jsx';
 
@@ -35,10 +35,7 @@ export default function AdvisorPage() {
       await refreshTasks();
     } catch (caught) {
       if (controller.signal.aborted) return;
-      const message = caught.message === 'gemini_unavailable'
-        ? (locale === 'bn' ? 'পরামর্শ সংযোগ হচ্ছে না—আবার চেষ্টা করুন।' : 'The advisory service is unavailable. Try again.')
-        : t(locale, 'sendError');
-      setNotice(message);
+      setNotice(advisoryError(caught.message, locale, t(locale, 'sendError')));
       setQuestion((old) => old || text);
     } finally {
       asking.current = false;

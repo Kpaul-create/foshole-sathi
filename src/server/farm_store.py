@@ -181,7 +181,8 @@ class FarmStore:
         else:
             require(isinstance(item_id, str) and re.fullmatch(r"[0-9a-f]{32}", item_id), "invalid")
             with self.connection() as db:
-                old = db.execute("SELECT * FROM inventory WHERE uid=? AND id=?", (uid, item_id)).fetchone()
+                old = db.execute("SELECT id,item,quantity,category,storage,statement,created_at,updated_at "
+                                 "FROM inventory WHERE uid=? AND id=?", (uid, item_id)).fetchone()
             require(old, "inventory_not_found", 404)
             if all(old[k] == v for k, v in payload.items()) and self.memory_source(uid, "inventory-" + item_id):
                 return dict(old)
@@ -193,12 +194,12 @@ class FarmStore:
                     (item_id, uid, item, quantity, category, storage, statement, now, now),
                 )
             else:
-                count = db.execute(
+                changed = db.execute(
                     "UPDATE inventory SET item=?,quantity=?,category=?,storage=?,statement=?,updated_at=? "
-                    "WHERE id=? AND uid=?",
+                    "WHERE id=? AND uid=? RETURNING id",
                     (item, quantity, category, storage, statement, now, item_id, uid),
-                ).rowcount
-                require(count == 1, "inventory_not_found", 404)
+                ).fetchone()
+                require(changed is not None, "inventory_not_found", 404)
             if source is not None:
                 self._store_source(db, uid, "inventory-" + item_id, source)
         return next(row for row in self.inventory(uid) if row["id"] == item_id)
@@ -207,8 +208,9 @@ class FarmStore:
         _owner(uid)
         require(isinstance(item_id, str) and re.fullmatch(r"[0-9a-f]{32}", item_id), "invalid")
         with self.connection() as db:
-            count = db.execute("DELETE FROM inventory WHERE id=? AND uid=?", (item_id, uid)).rowcount
-            require(count == 1, "inventory_not_found", 404)
+            removed = db.execute("DELETE FROM inventory WHERE id=? AND uid=? RETURNING id",
+                                 (item_id, uid)).fetchone()
+            require(removed is not None, "inventory_not_found", 404)
             db.execute("DELETE FROM farm_memory_sources WHERE uid=? AND item_key=?",
                        (uid, "inventory-" + item_id))
 
@@ -277,8 +279,8 @@ class FarmStore:
         for point in geometry:
             require(isinstance(point, (list, tuple)) and len(point) == 2, "geometry")
             require(all(type(item) in (float, int) for item in point), "geometry")
+            require(-90 <= point[0] <= 90 and -180 <= point[1] <= 180, "geometry")
             lat, lon = float(point[0]), float(point[1])
-            require(-90 <= lat <= 90 and -180 <= lon <= 180, "geometry")
             points.append([round(lat, 7), round(lon, 7)])
         if points[0] == points[-1]:
             points.pop()
@@ -312,7 +314,9 @@ class FarmStore:
         # Equirectangular approximation, adequate for a field-scale demo.
         lat0 = sum(p[0] for p in points) / len(points)
         cos_lat = math.cos(math.radians(lat0))
-        xy = [(p[1] * 111320 * cos_lat, p[0] * 110540) for p in points]
+        # Use a local origin so small plots don't lose precision to cancellation.
+        y0, x0 = points[0]
+        xy = [((x - x0) * 111320 * cos_lat, (y - y0) * 110540) for y, x in points]
         twice = 0.0
         for (x1, y1), (x2, y2) in zip(xy, xy[1:] + xy[:1]):
             twice += x1 * y2 - x2 * y1
@@ -328,6 +332,16 @@ class FarmStore:
             item["geometry"] = json.loads(item["geometry"])
             result[item["slot"]] = _camel(item)
         return result
+
+    def check_boundary(self, uid, slot, expected):
+        # Called under the farmer lock, before any Geniffy or SQLite write.
+        # Older API clients omit this precondition. "absent" is create-only.
+        if expected is None:
+            return
+        with self.connection() as db:
+            row = db.execute("SELECT updated_at FROM field_geometries WHERE uid=? AND slot=?",
+                             (uid, slot)).fetchone()
+        require(expected == (row[0] if row else "absent"), "map_changed", 409)
 
     def save_geometry(self, uid, slot, geometry):
         _owner(uid)
@@ -453,10 +467,12 @@ class FarmStore:
         _owner(uid)
         require(isinstance(task_id, str) and re.fullmatch(r"[0-9a-f]{32}", task_id), "invalid")
         with self.connection() as db:
-            count = db.execute(
-                "UPDATE agent_tasks SET status='done' WHERE id=? AND uid=?", (task_id, uid)
-            ).rowcount
-        require(count == 1, "task_not_found", 404)
+            # Durable Object rowsWritten includes index changes. RETURNING
+            # identifies the actual owned task even when indexes also change.
+            changed = db.execute(
+                "UPDATE agent_tasks SET status='done' WHERE id=? AND uid=? RETURNING id", (task_id, uid)
+            ).fetchone()
+        require(changed is not None, "task_not_found", 404)
 
     def plot_records(self, uid, slot, kind):
         _owner(uid)

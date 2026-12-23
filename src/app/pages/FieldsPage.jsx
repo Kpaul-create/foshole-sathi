@@ -9,6 +9,7 @@ export function ProfileForm({ field, isNew = false, onSave, onClose, speak, loca
   const { state } = useFarm();
   const bn = locale === 'bn';
   const current = isNew ? {} : (field || {});
+  const openedAt = useRef(state.version);
   const [form, setForm] = useState({
     name: current.name || '', crop: current.crop || '', season: current.season || '',
     soil: current.soil || '', sown: current.sown || '', stage: current.stage || '',
@@ -89,6 +90,9 @@ export function ProfileForm({ field, isNew = false, onSave, onClose, speak, loca
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
+    if (state.version !== openedAt.current) {
+      return setError(bn ? 'তথ্য বদলেছে। বন্ধ করে জমিটি আবার খুলুন।' : 'The farm changed. Close this form and reopen the plot before editing.');
+    }
     if (!form.stageCode) return setError(bn ? 'গাছের অবস্থা বেছে নিন' : 'Choose a growth stage.');
     const invalid = Object.keys(labels).find((key) => !form[key].trim() || form[key].length > 58);
     if (invalid) return setError(bn ? `${labels[invalid]} · ১ থেকে ৫৮ অক্ষরে বলুন` : `${labels[invalid]} · Use 1–58 characters.`);

@@ -77,7 +77,22 @@ try {
     }
   }
   await page.setViewportSize({width:998,height:901});
-  console.log('Created');await nav('Map');
+  // Failed questions must remain editable and must never be auto-resubmitted.
+  const question = 'How big is this plot?';
+  await el('.chat-composer textarea').fill(question);
+  await context.setOffline(true);
+  await el('.composer-send').click();
+  await el('.msg.failed').waitFor();
+  await context.setOffline(false);
+  assert.equal(await el('.chat-composer textarea').inputValue(), question);
+  await el('.chat-composer textarea').fill('');
+  await nav('Fields');
+  await page.getByRole('button',{name:'Edit', exact:true}).first().click();
+  await el('#profile-name').waitFor();
+  assert(await page.evaluate(()=>!!document.activeElement.closest('[role="dialog"]')));
+  await page.keyboard.press('Escape');
+  await el('#profile-name').waitFor({state:'hidden'});
+  console.log('Created, offline draft and edit dialog passed');await nav('Map');
   const canvas=el('.map-canvas');await canvas.waitFor();
   await el('.map-location-form input').fill('22.43005,88.50918');
   await el('.map-location-form button').click();
@@ -86,6 +101,8 @@ try {
   const box=await canvas.boundingBox();
   for(const [x,y] of [[-26,-38],[36,-24],[22,39],[-40,27]])
     await canvas.click({position:{x:Math.floor(box.width*.5+x),y:Math.floor(box.height*.5+y)}});
+  const preview = await el('.draft-measure').innerText();
+  assert.match(preview, /4\/200.*ha.*m².*acres/s);
   console.log('Drawn');await context.setOffline(true);
   await el('.map-tool.primary').click();
   await page.waitForSelector('.map-tool.primary:enabled');
@@ -93,6 +110,7 @@ try {
   await context.setOffline(false);
   console.log('Resuming');const saved=await submit('geo/0',()=>el('.map-tool.primary').click());
   assert.equal(saved.geometry.length,4);
+  assert(preview.includes(saved.areaHa+' ha'), preview);
   await el('.boundary-summary').waitFor();
   assert((await el('.boundary-summary').innerText()).includes(saved.areaHa+' ha'));
   assert.equal(await page.locator('.live-plan').count(),0);
@@ -197,6 +215,34 @@ try {
       return result.predictions.length;
     },bundle);
     assert.equal(count,3);
+  }
+  if (process.env.CHECK_SYNC==='1') {
+    const secondTab=await context.newPage();
+    try {
+      await secondTab.goto(base);
+      await secondTab.locator('.dashboard-area').waitFor({timeout:60000});
+      await nav('Map');
+      await page.getByRole('button',{name:'Edit boundary',exact:true}).first().click();
+      await el('.draft-measure').waitFor();
+      // Simulate a real edit by another tab of this disposable account.
+      const changed = await secondTab.evaluate(async ring=>{
+        const session = await (await fetch('/api/session')).json();
+        const response = await fetch('/api/geo/1',{method:'PUT',headers:{
+          'Content-Type':'application/json','X-Sathi-Session':session.sessionTag,
+          'X-Sathi-Boundary':session.bootstrap.geometry[1].updatedAt
+        },body:JSON.stringify({geometry:ring})});
+        if (!response.ok) throw Error('Edit failed: '+response.status);
+        return response.json();
+      },[[22.432,88.51],[22.432,88.513],[22.434,88.513],[22.434,88.51]]);
+      await el('.map-tool.primary').click();
+      await el('.draft-conflict').waitFor();
+      assert(await el('.map-tool.primary').isDisabled());
+      assert(await el('.map-canvas.is-drawing').isVisible());
+      await page.getByRole('button',{name:/cancel/i}).first().click();
+      await el('.boundary-summary').waitFor();
+      assert((await el('.boundary-summary').innerText()).includes(changed.areaHa+' ha'));
+      console.log('Conflicting boundary protected');
+    } finally { await secondTab.close(); }
   }
   assert.deepEqual(issues,[]);
   console.log('Browser passed: onboarding, focus, dark mode, plots, interrupted save, markets, mobile layout');

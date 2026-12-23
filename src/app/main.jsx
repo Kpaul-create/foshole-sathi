@@ -15,7 +15,7 @@ import './design.css';
 
 import { FarmContext, useFarm } from './context.js';
 import { t as translate } from './i18n.js';
-import { api, isQuestion, isSmallTalk, useVoice } from './lib.js';
+import { advisoryError, api, isQuestion, isSmallTalk, useVoice } from './lib.js';
 import { Brand, IconButton, LanguageSwitch, MicControl, SpotlightCard } from './ui.jsx';
 import FarmPage from './pages/FarmPage.jsx';
 import FieldsPage, { ProfileForm } from './pages/FieldsPage.jsx';
@@ -43,8 +43,13 @@ function Onboarding({ onComplete, locale, onLocaleChange }) {
   async function complete(consentToken) {
     setMessage('');
     await api('/api/onboard', { method: 'POST', body: JSON.stringify({ consentToken }) });
-    await api('/api/farm', { method: 'PATCH', body: JSON.stringify({ language: locale }) });
-    await onComplete();
+    // The account exists now. A failed language preference must never
+    // lead the farmer back to consent and a second empty account.
+    try {
+      await api('/api/farm', { method: 'PATCH', body: JSON.stringify({ language: locale }) });
+    } finally {
+      await onComplete();
+    }
   }
   const voice = useVoice(async (_, consentToken) => complete(consentToken), 'consent', locale);
   async function submitText(event, answer = consentText) {
@@ -279,6 +284,23 @@ function FarmDetailsPanel({ profile, locale, onSave, onClose, changeLocale, auto
   </div>;
 }
 
+class ToolBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const bn = this.props.locale === 'bn';
+    return <section className="workspace-empty" role="alert">
+      <p>{bn ? 'পাতাটি খোলা যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।'
+        : 'This page could not load. Check your connection and reload.'}</p>
+      <button className="primary-button" type="button" onClick={() => window.location.reload()}>
+        {bn ? 'আবার খুলুন' : 'Reload app'}
+      </button>
+    </section>;
+  }
+}
+
 function App() {
   const [state, setState] = useState(null);
   const [locale, setLocale] = useState(() => localStorage.getItem('sathi-language') || 'bn');
@@ -291,7 +313,7 @@ function App() {
   const [modal, setModal] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [newProfile, setNewProfile] = useState(false);
-  useDialogFocus(modal || profileOpen);
+  useDialogFocus(modal);
   const [memory, setMemory] = useState(null);
   const [callLog, setCallLog] = useState([]);
   const [damageSlot, setDamageSlot] = useState(null);
@@ -323,6 +345,10 @@ function App() {
       const startRevision=geoRevision.current;
       const response = await api('/api/session');
       if (response.signedIn && stateRef.current?.version > response.version) return;
+      if (stateRef.current?.signedIn && (stateRef.current.active !== response.active ||
+          stateRef.current.version !== response.version || stateRef.current.day !== response.day)) {
+        greeted.current = false;
+      }
       if (response.bootstrap) {
         const {farm, geometry, tasks} = response.bootstrap;
         setFarmProfile(farm);
@@ -384,7 +410,8 @@ function App() {
     if (!state?.signedIn) return;
     if (['fields','map','soil','growing','weather','reports'].includes(page)) refreshSoil();
     if (['map','scans','reports'].includes(page)) refreshScans();
-    if (['farm','map','tasks','reports'].includes(page)) refreshTasks();
+    // Session bootstrap already contains open tasks.
+    if (['map','tasks','reports'].includes(page)) refreshTasks();
   }, [page, state?.signedIn, refreshSoil, refreshScans, refreshTasks]);
   useEffect(() => {
     if (state?.signedIn && state.reply && !greeted.current) {
@@ -418,9 +445,10 @@ function App() {
           cursor = calls[calls.length-1].id;
           setCallLog(rows => [...rows, ...calls].slice(-60));
         }
-      } catch { /* the next poll retries */ }
-      finally {
-        if (active) timer = window.setTimeout(poll, 1200);
+      } catch {
+        if (active && !controller.signal.aborted) setNotice(t('connectionError'));
+      } finally {
+        if (active) timer = window.setTimeout(poll, 2000);
       }
     };
     void poll();
@@ -442,6 +470,8 @@ function App() {
     window.speechSynthesis?.cancel();
     setSpeechBusy(false);
   }, []);
+  useEffect(() => stopSpeaking, [page, stopSpeaking]);
+
   const speak = useCallback(async (text, language = locale) => {
     if (!text) return;
     stopSpeaking();
@@ -540,7 +570,10 @@ function App() {
       };
       turnError.current = messages[error.message] || t('sendError');
       setNotice(turnError.current);
-      if (error.message === 'stale') await refresh();
+      if (error.message === 'stale') {
+        greeted.current = false;
+        await refresh();
+      }
       return false;
     }
   }, [refresh, speak, locale]);
@@ -574,7 +607,8 @@ function App() {
       const reply = await api('/api/agent', {method:'POST', signal, body:JSON.stringify({
         question, language:locale, selection:{slot:active, version, revision},
       })});
-      if (stateRef.current.active !== active || (latestGeo.current[active]?.updatedAt ?? null) !== revision)
+      if (stateRef.current.active !== active || stateRef.current.version !== version ||
+          (latestGeo.current[active]?.updatedAt ?? null) !== revision)
         throw Error('stale');
       return reply;
     } catch (error) {
@@ -603,20 +637,19 @@ function App() {
 
   const sendChat = useCallback(async (raw) => {
     const text = String(raw || '');
-    if (!text.trim()) return;
-    if (!text || chatBusyRef.current) return;
+    if (!text.trim() || chatBusyRef.current || selecting.current) return false;
     appendChat({ role: 'farmer', text });
     const current = stateRef.current;
-    if (current.step === 'hit') {
-      const slot = current.remainingDamageSlots.includes(damageSlot) ? damageSlot : current.remainingDamageSlots[0];
-      return sendAction('damage', { words: text, slot });
-    }
-    const lookup = /^(?:fuel|weather|soil|market|markets|diesel|demand|জ্বালানি|বাজার|আবহাওয়া|মাটি)[?।!\s]*$/iu.test(text);
+    const lookup = /^(?:area|fuel|weather|soil|market|markets|diesel|demand|জমির মাপ|জ্বালানি|বাজার|আবহাওয়া|মাটি)[?।!\s]*$/iu.test(text);
     if (!lookup && !isQuestion(text) && !isSmallTalk(text)) {
+      if (current.step === 'hit') {
+        const slot = current.remainingDamageSlots.includes(damageSlot) ? damageSlot : current.remainingDamageSlots[0];
+        return sendAction('damage', { words: text, slot });
+      }
       if (!current.fields.length) {
         setNewProfile(true);
         setProfileOpen(true);
-        return;
+        return false;
       }
       if (current.step === 'spots') return sendAction('done', {words: text, confirmed:true});
       return sendAction(current.step === 'due' ? 'outcome' : 'report', { words: text });
@@ -630,26 +663,24 @@ function App() {
         role: 'agent', text: answer.reply, action: answer.action, when: answer.when,
         evidence: answer.evidence, offline: answer.offline,
       });
-      await refreshTasks();
       if (autoSpeakRef.current) speak([answer.reply, answer.action, answer.when].filter(Boolean).join(' '), locale);
+      if (answer.source !== 'plot') void refreshTasks();
+      return true;
     } catch (error) {
-      appendChat({
-        role: 'agent', failed: true,
-        text: error.message === 'gemini_unavailable'
-          ? (locale === 'bn' ? 'পরামর্শ সংযোগ হচ্ছে না।' : 'The advisory service is unavailable.')
-          : t('sendError'),
-      });
+      appendChat({ role: 'agent', failed: true, text: advisoryError(error.message, locale, t('sendError')) });
+      return false;
     } finally {
       chatBusyRef.current = false;
       setChatBusy(false);
     }
   }, [appendChat, sendAction, speak, locale, t, damageSlot, refreshTasks, askPlot]);
 
-  const capture = useVoice((text) => sendChat(text), 'report', locale);
+  const capture = useVoice(sendChat, 'report', locale,
+    JSON.stringify([page, modal, profileOpen, sidebar, state?.active, state?.version, damageSlot]));
   const voice = { ...capture, start: () => { stopSpeaking(); capture.start(); } };
   useEffect(() => {
     const close = e => {
-      if (e.key === 'Escape') { setModal(''); setSidebar(false); setProfileOpen(false); stopSpeaking(); }
+      if (e.key === 'Escape') { setModal(''); setSidebar(false); stopSpeaking(); }
     };
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
@@ -682,6 +713,7 @@ function App() {
   if (!state?.signedIn) return <Onboarding onComplete={refresh} locale={locale} onLocaleChange={changeLocale} />;
 
   const toggleAutoSpeak = () => {
+    if (autoSpeak) stopSpeaking();
     setAutoSpeak((old) => {
       const next = !old;
       localStorage.setItem('sathi-autospeak', next ? 'on' : 'off');
@@ -745,9 +777,11 @@ function App() {
             </button>)}
           </div>)}
         </aside>
-        <div className="content-area" aria-busy={switching} inert={switching} data-plot={activeField?.slot}><React.Suspense fallback={<p role="status">{t('loading')}</p>}>
-          {content}
-        </React.Suspense></div>
+        <div className="content-area" aria-busy={switching} inert={switching} data-plot={activeField?.slot}>
+          <ToolBoundary key={page} locale={locale}>
+            <React.Suspense fallback={<p role="status">{t('loading')}</p>}>{content}</React.Suspense>
+          </ToolBoundary>
+        </div>
       </div>
     </main>
 

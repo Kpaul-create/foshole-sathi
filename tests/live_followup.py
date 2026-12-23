@@ -51,8 +51,12 @@ def test_approved_spray_weather_and_reopened_diary(tmp_path):
         with pytest.raises(Problem, match="duplicate"):
             act("undamaged", slot=1, words="No damage")
         assert act("undamaged", slot=0, words="No damage")["remainingDamageSlots"] == []
-        assert act("clock", days=10)["step"] == "due"
+        # Leave a different plot selected when the ten-day reminder arrives.
+        assert act("select", slot=1)["active"] == 1
+        reminder = act("clock", days=10)
+        assert reminder["step"] == "due" and reminder["active"] == 0
         due = inspect(db.get(uid), publish)
+        assert due["active"] == due["field"]["slot"] == 0
         assert due["field"]["name"] == pond["name"]
         assert due["problem"]["words"] == "white spots on leaves"
         assert due["applied"]["words"] == approved

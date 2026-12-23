@@ -10,11 +10,11 @@
     "build": "vite build src/app --outDir ../../dist --emptyOutDir",
     "dev": "npm run build && node scripts/python.mjs server.py",
     "start": "node scripts/python.mjs server.py",
-    "test": "node scripts/python.mjs -m pytest -q tests",
+    "test": "node --test tests/boundary.test.mjs && node scripts/python.mjs -m pytest -q tests",
     "test:live": "node scripts/python.mjs -m pytest -s tests/live.py tests/live_followup.py tests/live_recovery.py",
     "demo:origin": "node scripts/python.mjs scripts/demo_origin.py",
     "models": "node scripts/python.mjs scripts/models.py",
-    "test:site": "node scripts/python.mjs -m pytest -q -s tests/live_site.py tests/live_plans.py tests/live_access.py",
+    "test:site": "node scripts/python.mjs -m pytest -q -s tests/live_site.py tests/live_plans.py tests/live_access.py tests/live_consistency.py",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

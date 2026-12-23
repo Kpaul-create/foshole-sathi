@@ -17,7 +17,7 @@ export default {
     target.pathname = url.pathname;
     target.search = url.search;
     const headers = new Headers();
-    for (const name of ['Content-Type', 'Cookie']) {
+    for (const name of ['Content-Type', 'Cookie', 'X-Sathi-Session', 'X-Sathi-Boundary']) {
       if (request.headers.has(name)) headers.set(name, request.headers.get(name));
     }
     return fetch(target, { method: request.method, body: request.body, headers, redirect: 'manual' });
